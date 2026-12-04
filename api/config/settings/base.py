@@ -127,6 +127,22 @@ WFM_TELEMETRY = env_bool("WFM_TELEMETRY", default="OTEL_EXPORTER_OTLP_ENDPOINT" 
 # as "telephony,forecasting". Checked at start-up; a typo or a missing dependency stops the app.
 WFM_FEATURES = os.environ.get("WFM_FEATURES", "all")
 
+# White-label branding (BRAND-01): product name, customer logo and colours for this deployment.
+# Checked at start-up (wfm/core/branding.py); unset values fall back to the neutral product look.
+WFM_BRANDING = {
+    name: os.environ.get(name, "")
+    for name in (
+        "WFM_BRAND_PRODUCT_NAME",
+        "WFM_BRAND_CUSTOMER_NAME",
+        "WFM_BRAND_LOGO_URL",
+        "WFM_BRAND_LOGO_BADGE",
+        "WFM_BRAND_TAGLINE",
+        "WFM_BRAND_FOOTER",
+        "WFM_BRAND_COLOR",
+        "WFM_BRAND_COLOR_DARK",
+    )
+}
+
 # Call data import (DAT-01..04). The ACD writes local times without a zone; this says which zone.
 # Confirm with the ACD vendor: if it exports UTC, set this to "UTC".
 WFM_CDR_SOURCE_TIMEZONE = os.environ.get("WFM_CDR_SOURCE_TIMEZONE", "Africa/Johannesburg")

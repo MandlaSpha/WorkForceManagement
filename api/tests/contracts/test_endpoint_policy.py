@@ -34,6 +34,7 @@ PUBLIC = {
     ("GET", "/api/v1/auth/providers"),  # the login page must know which methods to offer
     ("GET", "/api/v1/auth/sso/{provider_id}/start"),  # begins SSO: the user is not signed in yet
     ("GET", "/api/v1/auth/sso/{provider_id}/callback"),  # the identity provider's return address
+    ("GET", "/api/v1/system/branding"),  # the login page shows the logo; nothing secret or personal
 }
 
 

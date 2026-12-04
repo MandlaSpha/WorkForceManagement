@@ -10,11 +10,13 @@ class CoreConfig(AppConfig):
 
         from django.conf import settings
 
-        from . import features, telemetry
+        from . import branding, features, telemetry
 
         # A mistyped feature list must stop the application, not quietly enable or disable
         # something a customer has (or has not) paid for.
         features.enabled_features()
+        # Likewise a logo from another host or a brand colour that fails contrast.
+        branding.current_branding()
 
         # A Celery worker sets tracing up per pool process (config/celery.py), after any fork.
         if settings.WFM_TELEMETRY and not telemetry.running_under_celery():
