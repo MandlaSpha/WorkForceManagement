@@ -188,17 +188,26 @@ const AWAY_LABEL: Record<string, string> = {
                   <span class="font-normal opacity-80"
                     >{{ clock(b.start) }}–{{ clock(b.end) }}</span
                   >
+                  <!-- Half a day of leave is labelled and coloured as leave; breaks and
+                       activities stay a quiet grey. -->
                   <span
                     v-for="(a, i) in b.away"
                     :key="i"
-                    class="absolute inset-y-0 bg-ink/25"
+                    class="absolute inset-y-0 flex items-center overflow-hidden"
+                    :class="
+                      a.kind === 'leave'
+                        ? 'rounded-r-md bg-warn-soft px-1.5 text-[11px] font-semibold text-warn ring-1 ring-inset ring-warn/40'
+                        : 'bg-ink/25'
+                    "
                     :style="{
                       left: `${((a.start - b.start) / (b.end - b.start)) * 100}%`,
                       width: `${((a.end - a.start) / (b.end - b.start)) * 100}%`,
                     }"
                     :title="`${AWAY_LABEL[a.kind] ?? a.kind} ${clock(a.start)}–${clock(a.end)}`"
                     data-testid="timeline-away"
-                  ></span>
+                  >
+                    <span v-if="a.kind === 'leave'" class="truncate">Leave</span>
+                  </span>
                 </div>
               </div>
             </li>

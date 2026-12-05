@@ -40,7 +40,7 @@ export const NAV_ITEMS = [
     context: ['week'],
     phase: 0,
     subtitle:
-      'Measured service across every queue, month by month. Coverage and headcount join once rosters exist.',
+      "This week's coverage, staffing and measured service across every queue, at a glance.",
   },
 
   {
