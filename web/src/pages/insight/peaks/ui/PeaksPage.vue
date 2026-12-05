@@ -5,7 +5,7 @@ import { slotName, summarise, usePeaks, type Peaks } from '@/entities/peaks'
 import { useContextStore } from '@/features/context-filters'
 import { problemMessage } from '@/shared/api'
 import { NAV_ITEMS } from '@/shared/config'
-import { formatDayLabel } from '@/shared/lib/datetime'
+import { formatDayLabel, formatShortDay, lastCompleteDays } from '@/shared/lib/datetime'
 import BarSeries, { type BarItem } from '@/shared/ui/BarSeries.vue'
 import NoticeBox from '@/shared/ui/NoticeBox.vue'
 import PageHeader from '@/shared/ui/PageHeader.vue'
@@ -18,22 +18,21 @@ const context = useContextStore()
 const screen = NAV_ITEMS.find((item) => item.key === 'peaks')
 
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' })
-const dayBefore = (n: number) =>
-  new Date(Date.parse(today) - n * 86_400_000).toISOString().slice(0, 10)
 
+// Complete days only: the range ends yesterday, so today's half-day is never the "quietest".
 const PRESETS = [
-  { key: '7', label: 'Last 7 days', back: 6 },
-  { key: '30', label: 'Last 30 days', back: 29 },
-  { key: '90', label: 'Last 90 days', back: 89 },
+  { key: '7', label: 'Last 7 days', days: 7 },
+  { key: '30', label: 'Last 30 days', days: 30 },
+  { key: '90', label: 'Last 90 days', days: 90 },
 ] as const
 const choice = ref<string>('30')
-const from = ref(dayBefore(29))
-const to = ref(today)
+const [firstFrom, firstTo] = lastCompleteDays(30, today)
+const from = ref(firstFrom)
+const to = ref(firstTo)
 watch(choice, (key) => {
   const preset = PRESETS.find((p) => p.key === key)
   if (!preset) return
-  from.value = dayBefore(preset.back)
-  to.value = today
+  ;[from.value, to.value] = lastCompleteDays(preset.days, today)
 })
 
 const peaks = usePeaks(
@@ -65,7 +64,7 @@ const dailyItems = computed<BarItem[]>(() => {
     const day = new Date(t).toISOString().slice(0, 10)
     const value = measured.get(day) ?? null
     items.push({
-      label: String(Number(day.slice(8))),
+      label: formatShortDay(day),
       title: formatDayLabel(day),
       value,
       tone:
@@ -254,7 +253,7 @@ const intervalRank = (list: ReadonlyArray<{ start: string; offered: number }>): 
         >
           <h2 id="peaks-daily-title" class="text-sm font-semibold text-ink">Calls each day</h2>
           <div class="mt-3 overflow-x-auto">
-            <div class="min-w-[36rem] pt-4">
+            <div class="min-w-[36rem]">
               <BarSeries
                 :items="dailyItems"
                 value-label="Calls offered"
@@ -274,7 +273,7 @@ const intervalRank = (list: ReadonlyArray<{ start: string; offered: number }>): 
             Average calls by half-hour of the day
           </h2>
           <div class="mt-3 overflow-x-auto">
-            <div class="min-w-[44rem] pt-4">
+            <div class="min-w-[44rem]">
               <BarSeries
                 :items="profileItems"
                 value-label="Average calls offered"

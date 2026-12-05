@@ -135,6 +135,7 @@ class Action(models.TextChoices):
     QUEUE_SETTINGS_CHANGED = "queue.settings_changed", "Queue staffing settings changed"
     COPILOT_ASKED = "copilot.asked", "A question was put to the Copilot"
     AUDIT_VIEWED = "audit.viewed", "Audit log searched or viewed"
+    COST_VIEWED = "cost.viewed", "Cost and savings totals viewed by an executive"
     AUDIT_EXPORTED = "audit.exported", "Audit log exported"
     CHAIN_BROKEN = "audit.chain_broken", "Audit chain integrity check failed"
 

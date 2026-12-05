@@ -1,10 +1,12 @@
 import userEvent from '@testing-library/user-event'
 import { screen, waitFor, within } from '@testing-library/vue'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 
 import type { Flex, Recommendation } from '@/entities/scheduling'
 import { backend } from '@/test/fake-backend'
 import { openScheduling, seedScheduling } from '@/test/open-scheduling'
+import { server } from '@/test/server'
 
 const rec = (over: Partial<Recommendation> = {}): Recommendation => ({
   kind: 'add',
@@ -165,6 +167,46 @@ describe('borrowing from other queues (SCH-09)', () => {
     seedScheduling()
     await openScheduling('/recommendations', 'planner')
     expect(await screen.findByTestId('flex-none')).toBeVisible()
+  })
+})
+
+describe('the coverage chart', () => {
+  it('is drawn for the plan week when there is something to recommend from', async () => {
+    await open()
+    expect(await screen.findByTestId('rec-coverage')).toHaveTextContent('Coverage:')
+  })
+
+  it('is not drawn when there is no forecast, so it never reads as fully covered', async () => {
+    // Failure caught: a flat "0 short" chart above "there is no published forecast".
+    seedScheduling()
+    server.use(
+      http.get('*/api/v1/scheduling/recommendations', () =>
+        HttpResponse.json(
+          {
+            title: 'No forecast',
+            status: 409,
+            code: 'scheduling.no_forecast',
+            detail: 'There is no published forecast for this week.',
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+    await openScheduling('/recommendations', 'planner')
+    expect(await screen.findByTestId('rec-error')).toHaveTextContent('no published forecast')
+    expect(screen.queryByTestId('rec-coverage')).toBeNull()
+  })
+
+  it('keeps a day outside the plan week in the field and says which days it can show', async () => {
+    // Failure caught: the field and the chart quietly showing two different days.
+    const user = userEvent.setup()
+    await open()
+    const field = within(await screen.findByTestId('rec-coverage')).getByLabelText('Day')
+    await user.clear(field)
+    await user.type(field, '2026-12-25')
+    expect(field).toHaveValue('2026-12-25')
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByTestId('rec-coverage')).toHaveTextContent('Choose a day from')
   })
 })
 

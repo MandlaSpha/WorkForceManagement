@@ -219,7 +219,10 @@ def week_plan(user: User, queue_id: int, week_start: date) -> Plan:
         for interval in ForecastInterval.objects.for_user(user).filter(
             version=version, interval_start__gte=start, interval_start__lt=end
         ):
-            required[_local_slot(interval.interval_start, zone)] = interval.required
+            # Agents needed ON THE PHONES, before shrinkage: the roster side is already people on
+            # the phones (breaks and activities taken off), so adding shrinkage here as well would
+            # count breaks twice. Shrinkage belongs to headcount planning (capacity, hiring).
+            required[_local_slot(interval.interval_start, zone)] = interval.required_raw
 
     week = RosterWeek.objects.for_user(user).filter(queue=queue, week_start=week_start).first()
     cells = {

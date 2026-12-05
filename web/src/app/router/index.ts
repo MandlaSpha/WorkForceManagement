@@ -44,6 +44,7 @@ const BUILT_SCREENS: Partial<Record<NavKey, RouteRecordRaw['component']>> = {
   shrinkage: () => import('@/pages/shrinkage'),
   attendance: () => import('@/pages/workforce/attendance'),
   utilisation: () => import('@/pages/insight/utilisation'),
+  savings: () => import('@/pages/insight/savings'),
   balance: () => import('@/pages/balance'),
   skills: () => import('@/pages/workforce/skills'),
   wellbeing: () => import('@/pages/workforce/wellbeing'),

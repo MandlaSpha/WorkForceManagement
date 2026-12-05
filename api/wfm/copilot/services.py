@@ -22,14 +22,13 @@ from wfm.audit.services import FieldChange
 from wfm.core.errors import ApiError
 
 from . import guard, templates, tools
-from .adapter import Answerer, AnswerPlan, RuleBasedAnswerer, refuse
+from .adapter import Answerer, AnswerPlan, refuse
+from .model_adapter import configured_answerer
 
 MAX_QUESTION = 300
 RATE_LIMIT = 20  # questions per user ...
 RATE_WINDOW_S = 60  # ... per this many seconds
 MAX_TOOL_CALLS = 3  # a single question never fans out into many lookups
-
-DEFAULT_ANSWERER: Answerer = RuleBasedAnswerer()
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,7 +85,7 @@ def ask(*, user: User, question: str, answerer: Answerer | None = None) -> Reply
         return result
 
     try:
-        plan: AnswerPlan = (answerer or DEFAULT_ANSWERER).answer(
+        plan: AnswerPlan = (answerer or configured_answerer()).answer(
             text, role_tools, call_tool, role=user.role
         )
     except (tools.ToolNotAllowedError, tools.ToolParamsError, ApiError):

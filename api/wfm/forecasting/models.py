@@ -23,6 +23,11 @@ class ForecastVersionQuerySet(ScopedQuerySet):
     def for_user(self, user: Any) -> Self:
         return self if user.role in READ_ROLES else self.none()
 
+    def aggregate_for(self, user: Any, roles: frozenset[Any]) -> Self:
+        """For a module that only ADDS UP requirements (cost and savings): the caller names the
+        roles it allows, and passes no forecast on to them. Everyone else gets nothing."""
+        return self if user.role in roles else self.none()
+
 
 class ForecastStatus(models.TextChoices):
     DRAFT = "draft", "Draft"

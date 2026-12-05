@@ -43,6 +43,14 @@ const max = computed(() =>
 )
 const pct = (v: number) => `${(Math.max(0, v) / max.value) * 100}%`
 
+/** Centre the tooltip over its bar, except near the ends where it would stick out of the chart. */
+function tipAlign(i: number): string {
+  const share = (i + 0.5) / props.items.length
+  if (share < 0.2) return 'left-0'
+  if (share > 0.8) return 'right-0'
+  return 'left-1/2 -translate-x-1/2'
+}
+
 const hasLine = computed(() => props.items.some((i) => i.line != null))
 const linePath = computed(() => {
   const n = props.items.length
@@ -59,7 +67,8 @@ const linePath = computed(() => {
   <p v-if="known.length === 0" class="text-sm text-ink-muted" data-testid="bars-empty">
     {{ emptyText }}
   </p>
-  <figure v-else class="space-y-2" data-testid="bar-series">
+  <!-- pt-8: room for the tooltip (and the mark) above the tallest bar. -->
+  <figure v-else class="space-y-2 pt-8" data-testid="bar-series">
     <div role="img" :aria-label="summary" class="relative">
       <ul
         class="grid h-28 items-end border-b border-line"
@@ -94,14 +103,21 @@ const linePath = computed(() => {
           ></span>
           <span
             v-if="item.mark && item.value !== null"
-            class="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold text-ink"
+            class="pointer-events-none absolute whitespace-nowrap text-[10px] font-semibold text-ink"
+            :class="tipAlign(i)"
             :style="{ bottom: `calc(${pct(item.value)} + 2px)` }"
             aria-hidden="true"
             >{{ item.mark }}</span
           >
+          <!-- `invisible` (not just transparent) until shown, and pinned to the inside edge at the
+               ends, so a hidden tooltip never widens the page on a phone. It sits just above its
+               own bar, inside the figure's top padding: a parent that scrolls sideways clips
+               anything above the figure, which left only a black sliver showing. -->
           <span
             role="tooltip"
-            class="pointer-events-none absolute -top-8 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-xs font-medium text-canvas opacity-0 shadow-pop group-hover:opacity-100 group-focus-visible:opacity-100"
+            class="pointer-events-none invisible absolute z-10 whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-xs font-medium text-canvas opacity-0 shadow-pop group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+            :class="tipAlign(i)"
+            :style="{ bottom: `calc(${pct(item.value ?? 0)} + 4px)` }"
           >
             {{ item.title ?? item.label }}:
             {{ item.value === null ? 'no value' : format(item.value) }}

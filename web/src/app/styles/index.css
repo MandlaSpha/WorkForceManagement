@@ -179,6 +179,16 @@ body {
   scrollbar-color: var(--color-line, #cbd5e1) transparent;
 }
 
+/* A sideways scroll box must hold its own screen-reader-only text. `sr-only` is position:absolute,
+   so without a positioned box it is measured against the page and widens it on a phone (WCAG
+   1.4.10). In the base layer so an `absolute` or `fixed` utility still wins. */
+@layer base {
+  .overflow-x-auto,
+  .overflow-auto {
+    position: relative;
+  }
+}
+
 /* Cards: the many panels written as `rounded-xl border border-line bg-surface` get the soft lift of
    the new look without each one being edited. New code can use the same classes. */
 [class~='rounded-xl'][class~='bg-surface'] {

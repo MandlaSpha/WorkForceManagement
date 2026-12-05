@@ -23,6 +23,20 @@ export function smoothPath(points: ReadonlyArray<Pt>): string {
   return d
 }
 
+/**
+ * A round top for an axis and the step between its ticks: 1 586 calls becomes 0, 500, 1 000,
+ * 1 500, 2 000 rather than 0, 397, 793, 1 190, 1 586. Steps are whole numbers (1, 2, 5 times a
+ * power of ten, or 25, 250, ...), so a small count never gets a tick at 0.5 people.
+ */
+export function niceScale(max: number): { top: number; step: number } {
+  if (!(max > 0)) return { top: 1, step: 1 }
+  const rough = max / 4
+  const mag = 10 ** Math.floor(Math.log10(rough))
+  const factors = mag >= 10 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10]
+  const step = Math.max(1, factors.map((k) => k * mag).find((s) => s >= rough) ?? 10 * mag)
+  return { top: Math.ceil(max / step) * step, step }
+}
+
 /** Maps values to y inside [top, top+height]; a flat series sits in the middle. */
 export function scaleY(values: ReadonlyArray<number>, top: number, height: number) {
   const lo = Math.min(...values)

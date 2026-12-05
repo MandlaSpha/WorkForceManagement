@@ -5,6 +5,8 @@ import {
   formatDate,
   formatDateTime,
   formatDayLabel,
+  formatShortDay,
+  lastCompleteDays,
   greeting,
   relativeTime,
   longDay,
@@ -85,5 +87,20 @@ describe('relativeTime', () => {
   it('falls back to a date after a week, and never throws on a bad value', () => {
     expect(relativeTime('2026-04-01T12:00:00Z', now)).toMatch(/1/)
     expect(relativeTime('nonsense', now)).toBe('just now')
+  })
+})
+
+describe('formatShortDay', () => {
+  it('writes a chart day as "7 Nov", never "11-07"', () => {
+    expect(formatShortDay('2026-11-07')).toBe('7 Nov')
+    expect(formatShortDay('2026-12-31')).toBe('31 Dec')
+  })
+})
+
+describe('lastCompleteDays', () => {
+  it('ends yesterday, because today is not over yet', () => {
+    // Failure caught: "last 28 days" ran to today, so the headline ended on a day with no data.
+    expect(lastCompleteDays(7, '2026-12-04')).toEqual(['2026-11-27', '2026-12-03'])
+    expect(lastCompleteDays(1, '2026-03-01')).toEqual(['2026-02-28', '2026-02-28'])
   })
 })

@@ -212,6 +212,10 @@ describe('the week calendar', () => {
     expect(screen.getByTestId('glance-hours')).toHaveTextContent('15 h')
     expect(screen.getByTestId('glance-activity')).toHaveTextContent('Lunch')
     expect(screen.getByTestId('week-glance')).toBeVisible()
+    // Failure caught: the colour key printing program code instead of the shift names.
+    const key = screen.getByLabelText('Colour key')
+    expect(key).toHaveTextContent(/Early.*Day.*Late.*Night/)
+    expect(key.textContent).not.toMatch(/=>|shift\./)
     // Failure caught: scrolling parts of the calendar that the keyboard cannot reach.
     for (const name of ['Week calendar', 'Hours of the week'])
       expect(screen.getByRole('region', { name })).toHaveAttribute('tabindex', '0')

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import { useScorecard } from '@/entities/scorecard'
+import { formatShortDay } from '@/shared/lib/datetime'
 import IntervalChart from '@/shared/ui/IntervalChart.vue'
 
 const props = defineProps<{ month: string; periodLabel: string }>()
@@ -17,7 +18,7 @@ const card = useScorecard(from, to)
 
 const points = computed(() =>
   (card.data.value?.days ?? []).map((d) => ({
-    label: String(Number(d.day.slice(8))),
+    label: formatShortDay(d.day),
     bars: d.offered,
     line: d.serviceLevelPct === null ? null : Math.round(d.serviceLevelPct),
   })),
@@ -40,7 +41,8 @@ const hasCalls = computed(() => points.value.some((p) => (p.bars ?? 0) > 0))
       :summary="`Calls offered each day and the service level, ${periodLabel}.`"
       bar-label="Calls offered"
       line-label="Service level %"
-      :label-every="5"
+      :label-every="Math.max(1, Math.ceil(points.length / 7))"
+      :line-max="100"
       category-label="Day"
     />
   </section>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useImpact } from '@/entities/leave'
 import { problemMessage } from '@/shared/api'
-import { formatMinutes } from '@/shared/lib/duration'
+import { formatMinutes } from '@/shared/lib/format'
 
 const props = defineProps<{ requestId: number }>()
 const impact = useImpact(props.requestId, true)

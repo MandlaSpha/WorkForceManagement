@@ -99,7 +99,7 @@ def intraday(user: User, queue_id: int, day: date, now: datetime | None = None) 
     if re is not None:
         for i in range(elapsed, SLOTS):
             if forecast[i] is not None:
-                expected[i] = requirement(re.volumes[i], aht[i], assumptions)[1]
+                expected[i] = requirement(re.volumes[i], aht[i], assumptions)[0]  # on the phones
 
     scheduled = [c.scheduled for c in cells]
     # Judge the rest of the day by the re-forecast need where there is one, else the forecast's.

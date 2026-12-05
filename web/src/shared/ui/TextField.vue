@@ -7,8 +7,9 @@ defineProps<{
   label: string
   type?: 'text' | 'password' | 'date' | 'time' | 'number'
   step?: number
-  min?: number
-  max?: number
+  /** A number, or a YYYY-MM-DD string for a date field. */
+  min?: number | string
+  max?: number | string
   autocomplete?: string
   error?: string
   /** The label stays for screen readers but is not drawn: a settings row already shows it. */

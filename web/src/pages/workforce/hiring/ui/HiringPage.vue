@@ -6,6 +6,7 @@ import { useSessionStore } from '@/entities/session'
 import { DeletePlanButton, HiringPlanForm } from '@/features/hiring/plan'
 import { problemMessage } from '@/shared/api'
 import { NAV_ITEMS } from '@/shared/config'
+import { formatNumber } from '@/shared/lib/format'
 import BarSeries, { type BarItem } from '@/shared/ui/BarSeries.vue'
 import NoticeBox from '@/shared/ui/NoticeBox.vue'
 import PageHeader from '@/shared/ui/PageHeader.vue'
@@ -57,9 +58,8 @@ const chartItems = computed<BarItem[]>(() =>
     mark: r.hires > 0 ? String(r.hires) : undefined,
   })),
 )
-const one = (n: number) => n.toLocaleString('en-ZA', { maximumFractionDigits: 1 })
-const rands = (n: number) =>
-  `R ${n.toLocaleString('en-ZA', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+const one = (n: number) => formatNumber(n, 1)
+const rands = (n: number) => `R ${formatNumber(n)}`
 </script>
 
 <template>

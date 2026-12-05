@@ -5298,6 +5298,31 @@
         "title": "MobiliseTeamOut",
         "type": "object"
       },
+      "MoneyOut": {
+        "properties": {
+          "rands": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rands"
+          },
+          "withheld": {
+            "title": "Withheld",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rands",
+          "withheld"
+        ],
+        "title": "MoneyOut",
+        "type": "object"
+      },
       "MonthsOut": {
         "description": "The calendar months (`YYYY-MM`, South African time) that have call data, oldest first.\nEmpty when nothing has been imported or none of it is visible to the role.",
         "properties": {
@@ -5725,6 +5750,44 @@
           "ordinarilyWorksSundays"
         ],
         "title": "OvertimePayOut",
+        "type": "object"
+      },
+      "OvertimeSpendOut": {
+        "properties": {
+          "budgetRands": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budgetrands"
+          },
+          "left": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "missingPrices": {
+            "title": "Missingprices",
+            "type": "integer"
+          },
+          "spent": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "unreconciled": {
+            "title": "Unreconciled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "spent",
+          "budgetRands",
+          "left",
+          "unreconciled",
+          "missingPrices"
+        ],
+        "title": "OvertimeSpendOut",
         "type": "object"
       },
       "OvertimeStatus": {
@@ -7927,6 +7990,142 @@
           "dateTo"
         ],
         "title": "RunForecastIn",
+        "type": "object"
+      },
+      "SavingsFiguresOut": {
+        "properties": {
+          "closedHours": {
+            "title": "Closedhours",
+            "type": "number"
+          },
+          "closedValueHigh": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "closedValueLow": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "idleCost": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "idleHours": {
+            "title": "Idlehours",
+            "type": "number"
+          },
+          "knownHalfHours": {
+            "title": "Knownhalfhours",
+            "type": "integer"
+          },
+          "rosterCost": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "rosterHours": {
+            "title": "Rosterhours",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rosterHours",
+          "rosterCost",
+          "idleHours",
+          "idleCost",
+          "closedHours",
+          "closedValueLow",
+          "closedValueHigh",
+          "knownHalfHours"
+        ],
+        "title": "SavingsFiguresOut",
+        "type": "object"
+      },
+      "SavingsQueueOut": {
+        "properties": {
+          "figures": {
+            "$ref": "#/components/schemas/SavingsFiguresOut"
+          },
+          "queue": {
+            "title": "Queue",
+            "type": "string"
+          },
+          "queueId": {
+            "title": "Queueid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queueId",
+          "queue",
+          "figures"
+        ],
+        "title": "SavingsQueueOut",
+        "type": "object"
+      },
+      "SavingsReportOut": {
+        "properties": {
+          "asOf": {
+            "format": "date",
+            "title": "Asof",
+            "type": "string"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "borrowingTrackedFrom": {
+            "format": "date",
+            "title": "Borrowingtrackedfrom",
+            "type": "string"
+          },
+          "incomplete": {
+            "title": "Incomplete",
+            "type": "boolean"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "overtime": {
+            "$ref": "#/components/schemas/OvertimeSpendOut"
+          },
+          "priced": {
+            "title": "Priced",
+            "type": "boolean"
+          },
+          "queues": {
+            "items": {
+              "$ref": "#/components/schemas/SavingsQueueOut"
+            },
+            "title": "Queues",
+            "type": "array"
+          },
+          "restOfMonth": {
+            "$ref": "#/components/schemas/SavingsFiguresOut"
+          },
+          "rounded": {
+            "title": "Rounded",
+            "type": "boolean"
+          },
+          "toDate": {
+            "$ref": "#/components/schemas/SavingsFiguresOut"
+          },
+          "total": {
+            "$ref": "#/components/schemas/SavingsFiguresOut"
+          }
+        },
+        "required": [
+          "month",
+          "asOf",
+          "basis",
+          "rounded",
+          "priced",
+          "incomplete",
+          "borrowingTrackedFrom",
+          "total",
+          "toDate",
+          "restOfMonth",
+          "queues",
+          "overtime"
+        ],
+        "title": "SavingsReportOut",
         "type": "object"
       },
       "ScenarioAssumptionsOut": {
@@ -18460,6 +18659,44 @@
           }
         ],
         "summary": "Worked against billable hours by team, customer and contract for a month",
+        "tags": [
+          "utilisation"
+        ]
+      }
+    },
+    "/api/v1/utilisation/savings": {
+      "get": {
+        "operationId": "wfm_utilisation_api_get_savings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavingsReportOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RoleSessionAuth": []
+          }
+        ],
+        "summary": "Roster cost, paid idle time, shortfall closed by borrowing and overtime for a month",
         "tags": [
           "utilisation"
         ]

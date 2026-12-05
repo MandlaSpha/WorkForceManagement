@@ -86,6 +86,27 @@ export function formatDayLabel(day: string): string {
   return DAY_LABEL.format(new Date(`${day}T12:00:00Z`)).replace(',', '')
 }
 
+const SHORT_DAY = new Intl.DateTimeFormat('en-ZA', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'short',
+})
+
+/** A calendar day for a chart axis: "7 Nov". The one way every chart writes a day. */
+export function formatShortDay(day: string): string {
+  return SHORT_DAY.format(new Date(`${day}T12:00:00Z`)).replace(/^0/, '')
+}
+
+/**
+ * The last `n` complete days ending yesterday, as `[from, to]`. Today is still running, so a
+ * "last 7 days" that included it would end on a half-empty day.
+ */
+export function lastCompleteDays(n: number, today: string): [string, string] {
+  const at = (back: number) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10)
+  return [at(n), at(1)]
+}
+
 /** "just now", "5 min ago", "3 h ago", "2 d ago"; older than a week falls back to the date.
  * `now` is a parameter so the result is the same in a test and nothing here reads the clock. */
 export function relativeTime(iso: string, now: Date): string {

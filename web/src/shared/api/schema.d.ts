@@ -2656,6 +2656,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/utilisation/savings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roster cost, paid idle time, shortfall closed by borrowing and overtime for a month */
+        get: operations["wfm_utilisation_api_get_savings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wellbeing/flags": {
         parameters: {
             query?: never;
@@ -4627,6 +4644,13 @@ export interface components {
             /** Usablecount */
             usableCount: number;
         };
+        /** MoneyOut */
+        MoneyOut: {
+            /** Rands */
+            rands: number | null;
+            /** Withheld */
+            withheld: boolean;
+        };
         /**
          * MonthsOut
          * @description The calendar months (`YYYY-MM`, South African time) that have call data, oldest first.
@@ -4827,6 +4851,17 @@ export interface components {
             hasSalary: boolean;
             /** Ordinarilyworkssundays */
             ordinarilyWorksSundays: boolean;
+        };
+        /** OvertimeSpendOut */
+        OvertimeSpendOut: {
+            /** Budgetrands */
+            budgetRands: number | null;
+            left: components["schemas"]["MoneyOut"];
+            /** Missingprices */
+            missingPrices: number;
+            spent: components["schemas"]["MoneyOut"];
+            /** Unreconciled */
+            unreconciled: number;
         };
         /**
          * OvertimeStatus
@@ -5612,6 +5647,61 @@ export interface components {
             method: "baseline" | "smoothed" | "prophet";
             /** Queueid */
             queueId: number;
+        };
+        /** SavingsFiguresOut */
+        SavingsFiguresOut: {
+            /** Closedhours */
+            closedHours: number;
+            closedValueHigh: components["schemas"]["MoneyOut"];
+            closedValueLow: components["schemas"]["MoneyOut"];
+            idleCost: components["schemas"]["MoneyOut"];
+            /** Idlehours */
+            idleHours: number;
+            /** Knownhalfhours */
+            knownHalfHours: number;
+            rosterCost: components["schemas"]["MoneyOut"];
+            /** Rosterhours */
+            rosterHours: number;
+        };
+        /** SavingsQueueOut */
+        SavingsQueueOut: {
+            figures: components["schemas"]["SavingsFiguresOut"];
+            /** Queue */
+            queue: string;
+            /** Queueid */
+            queueId: number;
+        };
+        /** SavingsReportOut */
+        SavingsReportOut: {
+            /**
+             * Asof
+             * Format: date
+             */
+            asOf: string;
+            /** Basis */
+            basis: string;
+            /**
+             * Borrowingtrackedfrom
+             * Format: date
+             */
+            borrowingTrackedFrom: string;
+            /** Incomplete */
+            incomplete: boolean;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            overtime: components["schemas"]["OvertimeSpendOut"];
+            /** Priced */
+            priced: boolean;
+            /** Queues */
+            queues: components["schemas"]["SavingsQueueOut"][];
+            restOfMonth: components["schemas"]["SavingsFiguresOut"];
+            /** Rounded */
+            rounded: boolean;
+            toDate: components["schemas"]["SavingsFiguresOut"];
+            total: components["schemas"]["SavingsFiguresOut"];
         };
         /** ScenarioAssumptionsOut */
         ScenarioAssumptionsOut: {
@@ -10838,6 +10928,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UtilReportOut"];
+                };
+            };
+        };
+    };
+    wfm_utilisation_api_get_savings: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavingsReportOut"];
                 };
             };
         };

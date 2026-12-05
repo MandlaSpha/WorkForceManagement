@@ -7,7 +7,7 @@ import { addDays, rand } from './report'
  * Recommendations against the real stack (REC-01).
  *
  * The same hand-worked queue as the roster spec: 10 answered calls at 10:00 on each of two Mondays
- * make the forecast for the Monday after need 5 people at 10:00 and none at any other half-hour.
+ * make the forecast for the Monday after need 5 people to roster at 10:00 (3 on the phones) and none at any other half-hour.
  * Two people can work the queue, so two suggestions are on offer, one person each, and each closes one
  * half-hour. Applying one recalculates the list at once; after both nothing is left to suggest.
  */
@@ -84,7 +84,7 @@ test('a planner applies suggestions one at a time and the list recalculates, and
   await page.getByRole('button', { name: 'Next week' }).click()
 
   await page.getByRole('link', { name: 'Recommendations' }).click()
-  await expect(page.getByTestId('rec-gap')).toContainText('5')
+  await expect(page.getByTestId('rec-gap')).toContainText('3')
   const list = page.getByRole('list', { name: 'Recommendations' })
   // Other specs' made-up shifts of the same shape are suggestions too, so count only a minimum.
   await expect(list.getByRole('listitem').nth(1)).toBeVisible()
@@ -92,10 +92,10 @@ test('a planner applies suggestions one at a time and the list recalculates, and
 
   // Apply one: the gap and the list recalculate straight away.
   await list.getByRole('listitem').first().getByRole('button', { name: 'Apply' }).click()
-  await expect(page.getByTestId('rec-gap')).toContainText('4')
+  await expect(page.getByTestId('rec-gap')).toContainText('2')
   await expect(list.getByRole('listitem').first()).toBeVisible()
   await list.getByRole('listitem').first().getByRole('button', { name: 'Apply' }).click()
-  await expect(page.getByTestId('rec-gap')).toContainText('3')
+  await expect(page.getByTestId('rec-gap')).toContainText('1')
   await expect(page.getByTestId('rec-none')).toBeVisible()
   await page.getByRole('link', { name: 'Roster' }).click()
   await expect(page.getByTestId(`on-${target}`)).toHaveText('2 on')

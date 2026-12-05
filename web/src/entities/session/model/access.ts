@@ -54,6 +54,7 @@ export const ACCESS: Record<NavKey, readonly Role[]> = {
   peaks: ['planner', 'lead', 'admin', 'executive', 'customer_ops'],
   balance: ['planner', 'lead', 'admin'],
   utilisation: ['planner', 'lead', 'admin', 'executive', 'customer_ops'],
+  savings: ['planner', 'admin', 'executive'],
   'call-detail': ['planner', 'lead', 'admin', 'executive'],
   analytics: ['planner', 'admin', 'executive', 'customer_ops'],
   calibration: ['planner', 'admin'],

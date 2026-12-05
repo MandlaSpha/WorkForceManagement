@@ -126,6 +126,18 @@ WFM_TELEMETRY = env_bool("WFM_TELEMETRY", default="OTEL_EXPORTER_OTLP_ENDPOINT" 
 # Features switched on in this deployment (FEAT-01): "all", "none" or a comma-separated list such
 # as "telephony,forecasting". Checked at start-up; a typo or a missing dependency stops the app.
 WFM_FEATURES = os.environ.get("WFM_FEATURES", "all")
+# Cost and savings totals for executives (COST-01, ADR 0006) stay off until the customer's
+# information officer has confirmed the purpose, the thresholds and the staff notice. Planners and
+# admins see the screen either way.
+WFM_EXECUTIVE_COST_TOTALS = os.environ.get("WFM_EXECUTIVE_COST_TOTALS", "") == "1"
+
+# Copilot language model (AI-10, docs/adr/0005). Off unless both are set: the Copilot then answers
+# from fixed rules alone. The model is served locally (Ollama); a non-loopback URL is refused unless
+# WFM_COPILOT_MODEL_ALLOW_REMOTE=1, so no question leaves the machine by accident.
+WFM_COPILOT_MODEL_URL = os.environ.get("WFM_COPILOT_MODEL_URL", "")
+WFM_COPILOT_MODEL = os.environ.get("WFM_COPILOT_MODEL", "")
+WFM_COPILOT_MODEL_TIMEOUT_S = float(os.environ.get("WFM_COPILOT_MODEL_TIMEOUT_S", "60"))
+WFM_COPILOT_MODEL_ALLOW_REMOTE = os.environ.get("WFM_COPILOT_MODEL_ALLOW_REMOTE", "") == "1"
 
 # White-label branding (BRAND-01): product name, customer logo and colours for this deployment.
 # Checked at start-up (wfm/core/branding.py); unset values fall back to the neutral product look.

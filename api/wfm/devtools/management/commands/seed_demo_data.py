@@ -388,8 +388,8 @@ class Command(BaseCommand):
             version__queue=queue, version__status=ForecastStatus.PUBLISHED
         )
         return {
-            row.interval_start.astimezone(zone): row.required or 0
-            for row in live.only("interval_start", "required")
+            row.interval_start.astimezone(zone): row.required_raw or 0
+            for row in live.only("interval_start", "required_raw")
         }
 
     def _roster_day(

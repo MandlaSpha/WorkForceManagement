@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 
 import IntervalChart, { type ChartPoint } from './IntervalChart.vue'
 
@@ -55,8 +56,17 @@ describe('IntervalChart', () => {
     render(IntervalChart, { props: props(POINTS) })
     const table = within(screen.getByRole('table'))
     expect(table.getAllByRole('row')).toHaveLength(4) // header + three half-hours
-    expect(table.getByRole('rowheader', { name: '10:00' }).parentElement).toHaveTextContent('20.0')
-    expect(table.getByRole('rowheader', { name: '10:00' }).parentElement).toHaveTextContent('6')
+    const cells = (name: string) =>
+      within(table.getByRole('rowheader', { name }).parentElement!).getAllByRole('cell')
+    // Whole numbers stay whole ("20", not "20.0"); a fraction keeps one decimal, with a point.
+    expect(cells('10:00').map((c) => c.textContent?.trim())).toEqual(['20', '6'])
+  })
+
+  it('writes a fraction with one decimal and a point, not the en-ZA comma', () => {
+    render(IntervalChart, { props: props([{ label: '10:00', bars: 482.74, line: 4.5 }]) })
+    const row = within(screen.getByRole('table')).getByRole('rowheader', { name: '10:00' })
+    expect(row.parentElement).toHaveTextContent('482.7')
+    expect(row.parentElement).toHaveTextContent('4.5')
   })
 
   it('draws no bar, and a dash in the table, where there is no value', () => {
@@ -88,6 +98,23 @@ describe('IntervalChart', () => {
     const axis = [...container.querySelectorAll('svg text')].map((t) => t.textContent?.trim())
     expect(axis).toEqual(expect.arrayContaining(['Mon', 'Tue', 'Wed']))
     expect(screen.getByRole('columnheader', { name: 'Day' })).toBeInTheDocument()
+  })
+
+  it('keeps the hover box inside the chart at both ends', async () => {
+    // Failure caught: the box was always centred on the point, so on the first day half of it
+    // stuck out past the card's left edge and was cut off.
+    const points = Array.from({ length: 10 }, (_, i) => ({ label: `d${i}`, bars: 5, line: 2 }))
+    const { container } = render(IntervalChart, { props: props(points) })
+    const area = container.querySelector('rect[fill="transparent"]')!
+    area.getBoundingClientRect = () => ({ left: 0, width: 1000 }) as DOMRect
+    const shiftAt = async (clientX: number) => {
+      area.dispatchEvent(new MouseEvent('pointermove', { clientX }))
+      await nextTick()
+      return screen.getByTestId('chart-tooltip').style.transform
+    }
+    expect(await shiftAt(10)).toBe('translateX(0%)') // first: grows to the right
+    expect(await shiftAt(550)).toBe('translateX(-50%)') // middle: centred
+    expect(await shiftAt(990)).toBe('translateX(-100%)') // last: grows to the left
   })
 
   it('copes with an empty day', () => {

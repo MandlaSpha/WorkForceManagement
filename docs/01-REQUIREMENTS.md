@@ -278,7 +278,8 @@ The Gijima general WFM list and the Customer Services list (source: "The Workfor
 | ID | Requirement | Pri | Source |
 |---|---|---|---|
 | UTL-01 | Engineer utilisation and billability per person, team, customer and contract: worked hours against billable hours, with a target and the gap (extends SD-02; shown by role, never a league table of named people to peers) | S | GIJ, Customer Services list |
-| UTL-02 | Cost per engineer, cost per ticket and overtime cost against contract revenue where rates are known (pay figures stay hidden from agents and executives) | C | GIJ |
+| UTL-02 | Cost per engineer, cost per ticket and overtime cost against contract revenue where rates are known (a person's pay stays hidden from agents and executives; executives see totals only, ADR 0006) | C | GIJ |
+| COST-01 | Cost and savings for the business: the month's roster cost, overtime and standby spent against the budget, paid idle time (people on the phones beyond the need, priced) and shortfall covered by borrowing people from other queues (measured in hours, valued as a range from the ordinary to the overtime rate), as totals, per queue and split into to date and planned, each marked modelled. Executives see rounded totals only, never a person, and no figure behind which are fewer than five people or one person over half, with complementary suppression; executive access waits for the information officer (ADR 0006) | S | GIJ ("right cost"), owner 4 Dec 2026 |
 | WLB-01 | Workload balancing: show over- and under-loaded engineers or queues for a day and suggest moving work or people (a suggestion, never an automatic reassignment) | S | GIJ |
 | SKL-01 | Skills, certifications, language and security clearance on the employee, used by the roster and the recommendations (extends SD-03) | S | GIJ |
 | WEL-01 | Early-warning flags for overload and burnout (long runs of days, repeated overtime, no rest days, rising unplanned absence) shown to the lead and the planner as a conversation prompt, not as a score of a person | C | GIJ AI list |
@@ -334,6 +335,7 @@ Full QA/interaction scoring (only imported results, QUA-01), HR onboarding lifec
 9. Separate read-only **Auditor** role (so admins, who manage users, cannot also be the only people who see the audit trail), or Admin only? Retention period for audit events (default proposed: 5 years).
 10. Who runs each deployment: VMK (hosted) or the customer (on-premises)? It decides whether features are controlled by a **platform operator** role or by a **signed licence file** (FEAT-06), and whether VMK staff ever have access to a running system.
 8. Gijima legal / information officer review of the telemetry design (OBS-04 to OBS-08) and the staff notice before go-live. The design aims to be POPIA-aligned (purpose limitation, minimality, transparency); it is not legal advice.
+11. **Go-live gate for COST-01 (ADR 0006):** the information officer confirms that showing executives cost totals derived from salaries is compatible with the purpose the salaries were collected for (POPIA s15), the disclosure thresholds (five people, 50% share, rounding) and the staff-notice wording. Until then `WFM_EXECUTIVE_COST_TOTALS` stays off.
 
 ## 8. Gaps found in the 12 Oct 2026 review
 

@@ -243,8 +243,10 @@ def _move_to_queue(user: User, queue: Queue, employee_id: int, day: date) -> Shi
         )
     _check_rules(user, queue, employee, day, existing.template, existing)
     from_queue = source.queue.name
+    if existing.origin_queue_id is None:  # first move: remember where it came from (COST-01)
+        existing.origin_queue_id = source.queue_id
     existing.roster_week = target
-    existing.save(update_fields=["roster_week"])
+    existing.save(update_fields=["roster_week", "origin_queue"])
     audit.record(  # last write of the transaction
         actor=user,
         action=Action.ROSTER_ASSIGNED,
@@ -399,13 +401,29 @@ def exchange(first: ShiftAssignment, second: ShiftAssignment) -> None:
     """Carry out the swap: each person ends up on the other's shift. The caller has checked the
     rules and audits it. Deleting both first keeps the one-shift-a-day constraint happy."""
     plan = [
-        (second.employee_id, first.roster_week_id, first.day, first.template_id),
-        (first.employee_id, second.roster_week_id, second.day, second.template_id),
+        (
+            second.employee_id,
+            first.roster_week_id,
+            first.day,
+            first.template_id,
+            first.origin_queue_id,
+        ),
+        (
+            first.employee_id,
+            second.roster_week_id,
+            second.day,
+            second.template_id,
+            second.origin_queue_id,
+        ),
     ]
     ShiftAssignment.objects.filter(pk__in=[first.pk, second.pk]).delete()
-    for employee_id, week_id, day, template_id in plan:
+    for employee_id, week_id, day, template_id, origin_id in plan:  # a lent shift stays lent
         ShiftAssignment.objects.create(
-            roster_week_id=week_id, employee_id=employee_id, day=day, template_id=template_id
+            roster_week_id=week_id,
+            employee_id=employee_id,
+            day=day,
+            template_id=template_id,
+            origin_queue_id=origin_id,
         )
 
 

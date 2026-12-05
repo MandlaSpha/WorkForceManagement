@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { useShrinkage } from '@/entities/shrinkage'
 import { problemMessage } from '@/shared/api'
 import { NAV_ITEMS } from '@/shared/config'
+import { formatNumber } from '@/shared/lib/format'
 import NoticeBox from '@/shared/ui/NoticeBox.vue'
 import PageHeader from '@/shared/ui/PageHeader.vue'
 import StatTile from '@/shared/ui/StatTile.vue'
@@ -88,10 +89,10 @@ const pct = (value: string | null | undefined) =>
           <StatTile
             label="Hours on leave"
             :value="away"
-            :format="(n) => n.toLocaleString('en-ZA', { maximumFractionDigits: 1 })"
+            :format="(n) => formatNumber(n, 1)"
             tint="ok"
           >
-            of {{ contracted.toLocaleString('en-ZA', { maximumFractionDigits: 0 }) }} contracted
+            of {{ formatNumber(contracted) }} contracted
           </StatTile>
           <StatTile label="People" :value="people" tint="danger" />
         </ul>

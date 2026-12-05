@@ -40,4 +40,4 @@ export function shareLabel(part: number, whole: number): string {
 }
 
 /** Minutes as hours: 480 is "8h", 450 is "7h 30m". */
-export { formatMinutes as formatHours } from '@/shared/lib/duration'
+export { formatMinutes as formatHours } from '@/shared/lib/format'

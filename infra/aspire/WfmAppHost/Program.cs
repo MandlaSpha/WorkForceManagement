@@ -162,6 +162,27 @@ if (withGrafana)
     otlpMirror = "http://localhost:4318";
 }
 
+// Optional local model for the Copilot (ADR 0005): `just dev-model` sets WFM_LOCAL_MODEL=1.
+// Ollama (MIT) runs in a container on this machine with the GPU, keeps the downloaded weights in a
+// volume, and pulls the model on first start (several GB; later starts find it already there).
+// The API is told where it is; without the flag nothing starts and the Copilot answers from its
+// fixed rules alone. The port is published on localhost only, which the adapter requires.
+var withLocalModel = builder.Configuration["WFM_LOCAL_MODEL"] == "1";
+var copilotModel = builder.Configuration["WFM_COPILOT_MODEL"] ?? "qwen2.5:7b-instruct";
+IResourceBuilder<ContainerResource>? ollama = null;
+if (withLocalModel)
+{
+    ollama = builder.AddContainer("ollama", "ollama/ollama", "0.40.19")
+        .WithVolume("wfm-ollama", "/root/.ollama")
+        .WithContainerRuntimeArgs("--gpus=all")
+        .WithEnvironment("OLLAMA_KEEP_ALIVE", "-1") // stay loaded: a cold load takes up to a minute
+        .WithEntrypoint("/bin/sh")
+        .WithArgs(
+            "-c",
+            $"ollama serve & until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull {copilotModel}; echo warm | ollama run {copilotModel} >/dev/null; wait")
+        .WithHttpEndpoint(port: 11434, targetPort: 11434, name: "http", isProxied: false);
+}
+
 var api = builder.AddPythonApp("api", apiDir, "manage.py")
     .WithUv()
     .WithArgs("runserver", "127.0.0.1:8000", "--noreload")
@@ -175,6 +196,12 @@ var api = builder.AddPythonApp("api", apiDir, "manage.py")
     .WaitForCompletion(seedDirectory)
     .WaitFor(valkey);
 if (otlpMirror is not null) api.WithEnvironment("WFM_OTEL_MIRROR_ENDPOINT", otlpMirror);
+if (ollama is not null)
+{
+    api.WithEnvironment("WFM_COPILOT_MODEL_URL", "http://127.0.0.1:11434")
+        .WithEnvironment("WFM_COPILOT_MODEL", copilotModel)
+        .WaitFor(ollama);
+}
 
 // Windows has no prefork pool, so the dev worker uses the solo pool.
 var worker = builder.AddPythonExecutable("worker", apiDir, "celery")

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRef } from 'vue'
 
-import { fetchCosts, fetchUtilisation } from '../api/utilisation'
+import { fetchCosts, fetchSavings, fetchUtilisation } from '../api/utilisation'
 
 export const utilisationKeys = { all: ['utilisation'] as const }
 
@@ -18,5 +18,12 @@ export function useCosts(month: MaybeRef<string>, enabled: MaybeRef<boolean>) {
     queryKey: computed(() => [...utilisationKeys.all, 'costs', toValue(month)] as const),
     queryFn: () => fetchCosts(toValue(month)),
     enabled: computed(() => toValue(enabled)),
+  })
+}
+
+export function useSavings(month: MaybeRef<string>) {
+  return useQuery({
+    queryKey: computed(() => [...utilisationKeys.all, 'savings', toValue(month)] as const),
+    queryFn: () => fetchSavings(toValue(month)),
   })
 }
