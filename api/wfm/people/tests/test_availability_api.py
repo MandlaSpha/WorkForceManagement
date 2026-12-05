@@ -376,3 +376,104 @@ class TestOnlyTheOwnerOrAPlannerRemoves:
         # declared hours.
         assert lead.delete(f"{AV}/{window_id}").status_code == 404
         assert Availability.objects.count() == 1
+
+
+def declare_on(client: Client, day: date, start: str, end: str, **x: Any) -> Any:
+    body = {"onDate": day.isoformat(), "startTime": start, "endTime": end, "kind": "unavailable"}
+    return client.post(AV, {**body, **x}, content_type="application/json")
+
+
+class TestOneDay:
+    def test_a_window_on_one_date_blocks_that_day_only(self, staff: dict[str, Any]) -> None:
+        response = declare_on(login(Role.AGENT), MON, "12:00", "13:00")
+        assert response.status_code == 201, response.content
+        assert (response.json()["onDate"], response.json()["weekday"]) == (str(MON), 0)
+        refused = assign(login(), queue(), staff["a"], MON, staff["shifts"]["D1"])
+        assert (refused.status_code, refused.json()["code"]) == (422, "roster.unavailable")
+        # The next Monday is free: a dated window does not repeat.
+        assert (
+            assign(login(), queue(), staff["a"], NEXT_MON, staff["shifts"]["D1"]).status_code == 200
+        )
+
+    def test_a_date_in_the_past_or_too_far_ahead_is_refused(self, staff: dict[str, Any]) -> None:
+        for day in (date(2026, 5, 19), date(2027, 5, 22)):
+            response = declare_on(login(Role.AGENT), day, "09:00", "10:00")
+            assert (response.status_code, response.json()["code"]) == (
+                422,
+                "availability.date_invalid",
+            )
+
+    def test_neither_a_weekday_nor_a_date_is_refused(self, staff: dict[str, Any]) -> None:
+        body = {"startTime": "09:00", "endTime": "10:00", "kind": "unavailable"}
+        response = login(Role.AGENT).post(AV, body, content_type="application/json")
+        assert (response.status_code, response.json()["code"]) == (
+            422,
+            "availability.window_invalid",
+        )
+
+    def test_it_overlaps_the_weekly_window_on_that_weekday_but_not_another_date(
+        self, staff: dict[str, Any]
+    ) -> None:
+        agent = login(Role.AGENT)
+        assert declare(agent, 0, "09:00", "12:00").status_code == 201
+        assert declare_on(agent, MON, "11:00", "13:00").json()["code"] == "availability.overlaps"
+        assert declare_on(agent, MON, "12:00", "13:00").status_code == 201
+        assert declare_on(agent, TUE, "12:00", "13:00").status_code == 201
+        assert declare_on(agent, NEXT_MON, "12:00", "13:00").status_code == 201  # another date
+
+    def test_a_date_that_has_passed_is_no_longer_listed_or_in_the_way(
+        self, staff: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        declare_on(login(Role.AGENT), MON, "09:00", "12:00")
+        monkeypatch.setattr(
+            "wfm.people.services.timezone.localdate", lambda: date(2026, 5, 26)
+        )  # Monday has passed
+        assert login(Role.AGENT).get(AV).json() == []
+        assert declare(login(Role.AGENT), 0, "09:00", "12:00").status_code == 201
+
+    def test_a_planner_declares_one_for_someone_and_a_colleague_cannot(
+        self, staff: dict[str, Any]
+    ) -> None:
+        on_behalf = declare_on(login(), MON, "09:00", "10:00", employeeId=staff["a"].pk)
+        assert on_behalf.status_code == 201
+        assert declare_on(
+            colleague_client(), MON, "09:00", "10:00", employeeId=staff["a"].pk
+        ).status_code in (
+            403,
+            404,
+        )
+
+
+WEEK = f"{AV}/week"
+
+
+class TestTheWeekView:
+    def test_a_planner_sees_everyones_times_for_the_week(self, staff: dict[str, Any]) -> None:
+        declare(login(Role.AGENT), 0, "12:00", "13:00")
+        declare_on(colleague_client(), TUE, "09:00", "10:00")
+        declare_on(colleague_client(), NEXT_MON, "09:00", "10:00")  # another week
+        body = login().get(WEEK, {"week_start": str(MON)}).json()
+        assert sorted((w["employee"], w["weekday"], w["onDate"]) for w in body) == [
+            ("Person E001", 0, None),
+            ("Person E002", 1, str(TUE)),
+        ]
+
+    def test_a_lead_sees_only_their_own_team(self, staff: dict[str, Any]) -> None:
+        outsider = person("E003")
+        services_declare = login()  # a planner declares for someone outside the lead's team
+        declare(services_declare, 2, "09:00", "10:00", employeeId=outsider.pk)
+        declare(login(Role.AGENT), 0, "12:00", "13:00")
+        lead_view = login(Role.LEAD).get(WEEK, {"week_start": str(MON)}).json()
+        assert {w["employee"] for w in lead_view} == {"Person E001"}
+
+    @pytest.mark.parametrize("role", [Role.AGENT, Role.EXECUTIVE, Role.CUSTOMER_OPS])
+    def test_other_roles_are_refused(self, role: Role, staff: dict[str, Any]) -> None:
+        assert login(role).get(WEEK, {"week_start": str(MON)}).status_code == 403
+
+    @pytest.mark.parametrize("role", [Role.LEAD, Role.PLANNER, Role.ADMIN])
+    def test_the_roles_that_plan_may_read_it(self, role: Role, staff: dict[str, Any]) -> None:
+        assert login(role).get(WEEK, {"week_start": str(MON)}).status_code == 200
+
+    def test_a_week_must_start_on_a_monday(self, staff: dict[str, Any]) -> None:
+        response = login().get(WEEK, {"week_start": str(TUE)})
+        assert (response.status_code, response.json()["code"]) == (422, "availability.week_invalid")

@@ -61,17 +61,35 @@ class Balance:
     entitlement: Decimal | None  # days a year; None means no limit (unpaid, training)
     taken: Decimal  # approved days in the year
     pending: Decimal  # asked for and not decided yet
-    available: Decimal | None  # entitlement - taken - pending; None for no limit
+    available: Decimal | None  # entitlement + carried - taken - pending; None for no limit
+    carried: Decimal = Decimal(0)  # unused days brought from last year (LeaveType.carry_over_days)
 
     @property
     def exceeded(self) -> bool:
         return self.available is not None and self.available < 0
 
 
-def balance(entitlement: Decimal | None, taken: Decimal, pending: Decimal) -> Balance:
+def balance(
+    entitlement: Decimal | None,
+    taken: Decimal,
+    pending: Decimal,
+    carried: Decimal = Decimal(0),
+) -> Balance:
     """What is left of a year's entitlement once approved and pending leave is counted."""
-    available = None if entitlement is None else entitlement - taken - pending
-    return Balance(entitlement, taken, pending, available)
+    if entitlement is None:
+        return Balance(None, taken, pending, None)
+    return Balance(entitlement, taken, pending, entitlement + carried - taken - pending, carried)
+
+
+def carried_over(
+    entitlement: Decimal | None, taken_last_year: Decimal, carry_over_max: Decimal
+) -> Decimal:
+    """Days brought into a year: last year's unused entitlement, up to the cap. Only last year's
+    own entitlement counts (what it had carried in is not carried again), and none for a kind of
+    leave with no limit."""
+    if entitlement is None or carry_over_max <= 0:
+        return Decimal(0)
+    return min(carry_over_max, max(Decimal(0), entitlement - taken_last_year))
 
 
 @dataclass(frozen=True, slots=True)

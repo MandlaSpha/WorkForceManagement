@@ -2,6 +2,7 @@ import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 
+import { useBrandingStore } from '@/entities/deployment/branding'
 import { initTelemetry } from '@/shared/telemetry'
 
 import '@fontsource-variable/urbanist'
@@ -16,7 +17,15 @@ if (import.meta.env.VITE_OTEL_ENABLED === '1') {
 }
 
 const app = createApp(App)
-app.use(createPinia())
+const pinia = createPinia()
+app.use(pinia)
 app.use(VueQueryPlugin, { queryClientConfig: queryClientConfig() })
 app.use(createAppRouter())
-app.mount('#app')
+
+// Wait a moment for the deployment's logo and colours so the first paint is not the neutral look
+// flashing into the customer's; a slow or failed answer must not hold up the app (BRAND-01).
+const BRANDING_WAIT_MS = 800
+void Promise.race([
+  useBrandingStore(pinia).load(),
+  new Promise((resolve) => setTimeout(resolve, BRANDING_WAIT_MS)),
+]).then(() => app.mount('#app'))

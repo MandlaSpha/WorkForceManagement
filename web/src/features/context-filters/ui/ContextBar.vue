@@ -25,7 +25,8 @@ const showWeek = computed(() => uses.value.includes('week'))
 
 <template>
   <div v-if="showQueue || showWeek" class="flex flex-wrap items-end gap-3">
-    <div v-if="showScope && showQueue" class="w-44">
+    <!-- Sites (CFG-01) are not built yet: no picker rather than one that can never fill. -->
+    <div v-if="showScope && showQueue && context.sites.length > 0" class="w-44">
       <SelectField
         v-model="context.siteId"
         label="Site"

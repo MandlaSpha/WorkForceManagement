@@ -139,6 +139,22 @@ WFM_COPILOT_MODEL = os.environ.get("WFM_COPILOT_MODEL", "")
 WFM_COPILOT_MODEL_TIMEOUT_S = float(os.environ.get("WFM_COPILOT_MODEL_TIMEOUT_S", "60"))
 WFM_COPILOT_MODEL_ALLOW_REMOTE = os.environ.get("WFM_COPILOT_MODEL_ALLOW_REMOTE", "") == "1"
 
+# White-label branding (BRAND-01): product name, customer logo and colours for this deployment.
+# Checked at start-up (wfm/core/branding.py); unset values fall back to the neutral product look.
+WFM_BRANDING = {
+    name: os.environ.get(name, "")
+    for name in (
+        "WFM_BRAND_PRODUCT_NAME",
+        "WFM_BRAND_CUSTOMER_NAME",
+        "WFM_BRAND_LOGO_URL",
+        "WFM_BRAND_LOGO_BADGE",
+        "WFM_BRAND_TAGLINE",
+        "WFM_BRAND_FOOTER",
+        "WFM_BRAND_COLOR",
+        "WFM_BRAND_COLOR_DARK",
+    )
+}
+
 # Call data import (DAT-01..04). The ACD writes local times without a zone; this says which zone.
 # Confirm with the ACD vendor: if it exports UTC, set this to "UTC".
 WFM_CDR_SOURCE_TIMEZONE = os.environ.get("WFM_CDR_SOURCE_TIMEZONE", "Africa/Johannesburg")
@@ -160,6 +176,11 @@ CELERY_BEAT_SCHEDULE = {
     "reports-send-due": {
         "task": "wfm.reports.send_due",
         "schedule": crontab(minute="*/15"),
+    },
+    # Old notifications are deleted (WFM_NOTIFY_KEEP_DAYS).
+    "notifications-delete-old": {
+        "task": "wfm.notifications.delete_old",
+        "schedule": crontab(hour=3, minute=45),
     },
     # Finished background jobs are kept a week.
     "jobs-delete-old": {
@@ -205,3 +226,10 @@ EMAIL_HOST_USER = os.environ.get("WFM_EMAIL_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("WFM_EMAIL_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("WFM_EMAIL_TLS", "") == "1"
 DEFAULT_FROM_EMAIL = os.environ.get("WFM_EMAIL_FROM", "wfm@localhost")
+
+# Notifications by email too (gap G8): off unless set. Each person can still turn it off.
+WFM_NOTIFY_EMAIL = env_bool("WFM_NOTIFY_EMAIL")
+# The address people open the app at (with the scheme), for links in emails; none: no link.
+WFM_PUBLIC_URL = os.environ.get("WFM_PUBLIC_URL", "")
+# Notifications are reminders, not records: they are deleted after this many days.
+WFM_NOTIFY_KEEP_DAYS = int(os.environ.get("WFM_NOTIFY_KEEP_DAYS", "180"))

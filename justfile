@@ -109,4 +109,20 @@ dev-model:
 # The two halves are independent (lint/types/unit tests; API tests on their own Postgres), so they
 # run side by side. About 2 minutes instead of 5.
 [parallel]
-verify-full: verify test-int
+verify-full: verify test-int licences
+
+# Every dependency's licence is on the allow-list (coding standards 7.2, gap G12; exceptions need
+# an ADR and a line in scripts/check_licences.py). Python: everything installed; web: what ships.
+licences: licences-api licences-engine licences-web
+
+[working-directory: 'api']
+licences-api:
+    uv run python ../scripts/check_licences.py python
+
+[working-directory: 'engine']
+licences-engine:
+    uv run python ../scripts/check_licences.py python
+
+[working-directory: 'web']
+licences-web:
+    uv run --no-project python ../scripts/check_licences.py pnpm

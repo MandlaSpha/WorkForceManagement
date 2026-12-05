@@ -839,6 +839,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your notification settings */
+        get: operations["wfm_notifications_api_get_preferences"];
+        /** Turn the email copy on or off */
+        put: operations["wfm_notifications_api_put_preferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/read-all": {
         parameters: {
             query?: never;
@@ -1123,8 +1141,25 @@ export interface paths {
         /** Declared availability: your own, or anyone's for leads, planners and admins */
         get: operations["wfm_people_ess_api_list_availability"];
         put?: never;
-        /** Declare a weekly window you cannot work, or would rather work */
+        /** Declare a window you cannot work, or would rather work: weekly, or on one date */
         post: operations["wfm_people_ess_api_add_availability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/availability/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone's declared times that apply in a week (a lead: their own team) */
+        get: operations["wfm_people_ess_api_week_availability"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1430,7 +1465,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Planned shrinkage per team for a month, from approved leave */
+        /** Planned shrinkage per team for a month: leave and planned time off the phones */
         get: operations["wfm_people_shrinkage_api_shrinkage"];
         put?: never;
         post?: never;
@@ -2357,6 +2392,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This deployment's product name, logo and colours
+         * @description Public on purpose: the login page shows the logo before anyone signs in. Nothing here is
+         *     secret or personal (BRAND-02).
+         */
+        get: operations["wfm_core_api_branding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/ping-worker": {
         parameters: {
             query?: never;
@@ -3136,13 +3192,15 @@ export interface components {
             endTime: string;
             /** Kind */
             kind: string;
+            /** Ondate */
+            onDate?: string | null;
             /**
              * Starttime
              * Format: time
              */
             startTime: string;
             /** Weekday */
-            weekday: number;
+            weekday?: number | null;
         };
         /** AvailabilityOut */
         AvailabilityOut: {
@@ -3159,6 +3217,8 @@ export interface components {
             id: number;
             /** Kind */
             kind: string;
+            /** Ondate */
+            onDate: string | null;
             /**
              * Starttime
              * Format: time
@@ -3253,6 +3313,8 @@ export interface components {
         BalanceOut: {
             /** Available */
             available: number | null;
+            /** Carriedover */
+            carriedOver: number;
             /** Code */
             code: string;
             /** Entitlement */
@@ -3355,6 +3417,23 @@ export interface components {
              * Format: time
              */
             startTime: string;
+        };
+        /** BrandingOut */
+        BrandingOut: {
+            /** Customername */
+            customerName: string;
+            dark?: components["schemas"]["PaletteOut"] | null;
+            /** Footer */
+            footer?: string | null;
+            light?: components["schemas"]["PaletteOut"] | null;
+            /** Logobadge */
+            logoBadge?: string | null;
+            /** Logourl */
+            logoUrl?: string | null;
+            /** Productname */
+            productName: string;
+            /** Tagline */
+            tagline?: string | null;
         };
         /** BudgetIn */
         BudgetIn: {
@@ -3859,6 +3938,8 @@ export interface components {
         };
         /** EntitlementIn */
         EntitlementIn: {
+            /** Carryoverdays */
+            carryOverDays?: number | string | null;
             /** Daysperyear */
             daysPerYear: number | string | null;
         };
@@ -4482,6 +4563,8 @@ export interface components {
         };
         /** LeaveTypeOut */
         LeaveTypeOut: {
+            /** Carryoverdays */
+            carryOverDays: number;
             /** Code */
             code: string;
             /** Confirmed */
@@ -4961,6 +5044,13 @@ export interface components {
              */
             pageSize: number;
         };
+        /** PaletteOut */
+        PaletteOut: {
+            /** Brand */
+            brand: string;
+            /** Brandsoft */
+            brandSoft: string;
+        };
         /** PasswordIn */
         PasswordIn: {
             /** Password */
@@ -5108,6 +5198,18 @@ export interface components {
         PoolIn: {
             /** Productiveminutesperday */
             productiveMinutesPerDay: number;
+        };
+        /** PreferencesIn */
+        PreferencesIn: {
+            /** Email */
+            email: boolean;
+        };
+        /** PreferencesOut */
+        PreferencesOut: {
+            /** Email */
+            email: boolean;
+            /** Emailavailable */
+            emailAvailable: boolean;
         };
         /** ProposalOut */
         ProposalOut: {
@@ -6363,12 +6465,18 @@ export interface components {
         };
         /** TeamShrinkageOut */
         TeamShrinkageOut: {
+            /** Activityhours */
+            activityHours: {
+                [key: string]: string;
+            };
             /** Assumedpct */
             assumedPct: string | null;
             /** Awayhours */
             awayHours: string;
             /** Contractedhours */
             contractedHours: string;
+            /** Leavehours */
+            leaveHours: string;
             /** People */
             people: number;
             /** Plannedpct */
@@ -8094,6 +8202,50 @@ export interface operations {
             };
         };
     };
+    wfm_notifications_api_get_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesOut"];
+                };
+            };
+        };
+    };
+    wfm_notifications_api_put_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesOut"];
+                };
+            };
+        };
+    };
     wfm_notifications_api_read_all: {
         parameters: {
             query?: never;
@@ -8553,6 +8705,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailabilityOut"];
+                };
+            };
+        };
+    };
+    wfm_people_ess_api_week_availability: {
+        parameters: {
+            query: {
+                week_start: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityOut"][];
                 };
             };
         };
@@ -10486,6 +10660,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RequirementOut"][];
+                };
+            };
+        };
+    };
+    wfm_core_api_branding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingOut"];
                 };
             };
         };

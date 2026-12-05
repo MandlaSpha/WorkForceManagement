@@ -25,5 +25,5 @@ What exists today: the API and worker export **traces only** (`wfm/core/telemetr
 ## Consequences
 - Legal confirmation is needed before any hosted environment runs Grafana. If it is refused, the alternatives are Jaeger's own UI and Prometheus's, or a re-export (OTLP) to the customer's tool, which OBS-11 already requires; the dashboards' queries are plain PromQL and carry over.
 - Logs are not in this step: the application does not export them yet, and Loki is AGPL. A later step adds a scrubbed log exporter and records Loki here.
-- The browser's spans still go only to the Aspire dashboard; sending them to the collector too is a follow-up.
+- The browser's spans go to the Aspire dashboard and, with Grafana on, a copy goes to the collector too (the dev server's `/otlp` proxy, `OTLP_MIRROR_URL`; 5 Dec 2026), so Jaeger shows the browser part of each trace.
 - The customer's own tools (for example SolarWinds or Splunk) are reached by standard OTLP export from the collector, not built in.

@@ -26,6 +26,7 @@ test('an admin adds a user, who must choose their own password, and can then swi
   await signIn(page, 'admin')
   await page.goto('/users')
   await expectNoAccessibilityViolations(page)
+  await page.getByTestId('add-user').locator('summary').click() // the form starts folded away
   const form = page.getByRole('form', { name: 'Add a user' })
   await form.getByLabel('Username').fill(username)
   await form.getByLabel('First name').fill('Test')

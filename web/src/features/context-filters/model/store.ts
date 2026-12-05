@@ -24,10 +24,20 @@ export const useContextStore = defineStore('context', () => {
   const queueNumber = computed(() => (queueId.value === '' ? null : Number(queueId.value)))
   const weekLabel = computed(() => formatWeekRange(weekStart.value))
 
+  // The queue the app chose itself. While the picker still shows it the person has not chosen,
+  // so a better default (preferQueue) may replace it once; their own choice is never replaced.
+  let autoQueueId = ''
+  let preferenceApplied = false
+  function pickQueue(value: string): void {
+    autoQueueId = value
+    queueId.value = value
+  }
+
   /** Forget the lists: they belong to whoever was signed in. */
   function clearScope(): void {
     setSites([])
     setQueues([])
+    preferenceApplied = false
   }
   function previousWeek(): void {
     weekStart.value = addWeeks(weekStart.value, -1)
@@ -41,7 +51,15 @@ export const useContextStore = defineStore('context', () => {
   }
   function setQueues(next: Option[]): void {
     queues.value = next
-    if (!next.some((q) => q.value === queueId.value)) queueId.value = next[0]?.value ?? ''
+    if (!next.some((q) => q.value === queueId.value)) pickQueue(next[0]?.value ?? '')
+  }
+  /** Open on this queue instead of the first one, unless the person already picked one. Applied
+   * once per sign-in, so moving the week never swaps the queue under them. */
+  function preferQueue(value: string): void {
+    if (preferenceApplied || queueId.value !== autoQueueId) return
+    if (!queues.value.some((q) => q.value === value)) return
+    preferenceApplied = true
+    pickQueue(value)
   }
 
   return {
@@ -56,6 +74,7 @@ export const useContextStore = defineStore('context', () => {
     nextWeek,
     setSites,
     setQueues,
+    preferQueue,
     clearScope,
   }
 })

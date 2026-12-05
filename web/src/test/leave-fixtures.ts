@@ -7,6 +7,7 @@ export const LEAVE_TYPES: LeaveType[] = [
     name: 'Annual leave',
     paid: true,
     daysPerYear: 15,
+    carryOverDays: 0,
     confirmed: false,
     restricted: true,
   },
@@ -16,6 +17,7 @@ export const LEAVE_TYPES: LeaveType[] = [
     name: 'Sick leave',
     paid: true,
     daysPerYear: 10,
+    carryOverDays: 0,
     confirmed: false,
     restricted: false,
   },
@@ -25,6 +27,7 @@ export const LEAVE_TYPES: LeaveType[] = [
     name: 'Unpaid leave',
     paid: false,
     daysPerYear: null,
+    carryOverDays: 0,
     confirmed: false,
     restricted: true,
   },
@@ -45,6 +48,7 @@ export function balancesOf(): Balances {
         taken: 2,
         pending: 2,
         available: 11,
+        carriedOver: 0,
       },
       {
         typeId: 2,
@@ -54,6 +58,7 @@ export function balancesOf(): Balances {
         taken: 0,
         pending: 0,
         available: 10,
+        carriedOver: 0,
       },
       {
         typeId: 3,
@@ -63,6 +68,7 @@ export function balancesOf(): Balances {
         taken: 0,
         pending: 0,
         available: null,
+        carriedOver: 0,
       },
     ],
   }

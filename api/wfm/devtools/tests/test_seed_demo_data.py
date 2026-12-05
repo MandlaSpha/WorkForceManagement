@@ -1,4 +1,5 @@
 from datetime import date, datetime, time, timedelta
+from io import StringIO
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -11,6 +12,7 @@ from django.utils import timezone
 
 from wfm.audit.models import AuditEvent
 from wfm.devtools.demo_history import outage_day, recorder_gap_day
+from wfm.devtools.management.commands.seed_demo_data import Command as SeedCommand
 from wfm.devtools.management.commands.seed_demo_data import planning_monday
 from wfm.forecasting.models import ForecastStatus, ForecastVersion
 from wfm.people.models import LeaveRequest, LeaveStatus, SwapRequest, SwapStatus
@@ -40,6 +42,12 @@ def _offered_on(queue: Queue, day: date) -> int:
 
 
 @override_settings(DEBUG=False)
+def test_the_demo_plans_from_this_weeks_monday_whatever_the_day() -> None:
+    monday = date(2026, 11, 30)
+    for offset in range(7):  # Saturday and Sunday included
+        assert planning_monday(monday + timedelta(days=offset)) == monday
+
+
 def test_refuses_outside_development(monkeypatch: pytest.MonkeyPatch) -> None:
     # Invented data in a real customer's database would be mistaken for theirs.
     monkeypatch.delenv("WFM_ALLOW_DEMO_SEED", raising=False)
@@ -53,9 +61,83 @@ def test_needs_the_demo_logins_first() -> None:
         call_command("seed_demo_data")
 
 
-def test_a_second_run_is_refused_rather_than_doubling_everything(seeded: None) -> None:
-    with override_settings(DEBUG=True), pytest.raises(CommandError, match="already here"):
-        call_command("seed_demo_data")
+def _counts() -> tuple[int, ...]:
+    return (
+        Queue.objects.count(),
+        Employee.objects.count(),
+        IntervalActual.objects.count(),
+        ForecastVersion.objects.count(),
+        ShiftAssignment.objects.count(),
+        LeaveRequest.objects.count(),
+        AuditEvent.objects.count(),
+    )
+
+
+def test_a_second_run_on_a_current_demo_adds_nothing(seeded: None) -> None:
+    # Failure caught: a second run doubling everything, or refusing so a demo cannot be refreshed.
+    before = _counts()
+    out = StringIO()
+    with override_settings(DEBUG=True):
+        call_command("seed_demo_data", stdout=out)
+    assert "already up to date" in out.getvalue()
+    assert _counts() == before
+
+
+def test_a_stale_demo_is_brought_up_to_date_without_touching_what_is_there(
+    seeded: None,
+) -> None:
+    # Two weeks on, "this week" had no forecast and no roster, so every screen opened empty.
+    command = SeedCommand(stdout=StringIO())
+    cast = command._cast()
+    zone = ZoneInfo(settings.TIME_ZONE)
+    later = timezone.localdate() + timedelta(days=14)
+    week0 = later - timedelta(days=later.weekday())
+    shifts_before = set(ShiftAssignment.objects.values_list("pk", flat=True))
+
+    assert command.roll_forward(cast, later, zone) is True
+
+    support = Queue.objects.get(name="Service Desk")
+    yesterday = later - timedelta(days=1)
+    assert _offered_on(support, yesterday) > 0  # history reaches yesterday
+    for queue in Queue.objects.all():
+        live = ForecastVersion.objects.get(queue=queue, status=ForecastStatus.PUBLISHED)
+        assert live.date_from <= week0
+        assert live.date_to >= week0 + timedelta(days=20)
+        for week in range(3):
+            start = week0 + timedelta(days=7 * week)
+            assert ShiftAssignment.objects.filter(
+                roster_week__queue=queue, roster_week__week_start=start
+            ).exists(), (queue.name, start)
+        for week in range(2):
+            assert (
+                RosterWeek.objects.get(
+                    queue=queue, week_start=week0 + timedelta(days=7 * week)
+                ).status
+                == RosterStatus.PUBLISHED
+            )
+    # Only added: every shift that was there is still there.
+    assert shifts_before <= set(ShiftAssignment.objects.values_list("pk", flat=True))
+    assert AuditEvent.objects.filter(reason="Invented demo data brought up to date").count() == 1
+    # And a second roll on the same day finds nothing to do.
+    assert command.roll_forward(cast, later, zone) is False
+
+
+def test_a_failure_halfway_leaves_nothing_behind(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Failure caught: a half-built demo that then refused every re-run.
+    with override_settings(DEBUG=True):
+        call_command("seed_demo", password=PASSWORD)
+        before = _counts()
+
+        def boom(*args: object, **kwargs: object) -> None:
+            raise RuntimeError("refused halfway")
+
+        monkeypatch.setattr(SeedCommand, "_leave", boom)
+        with pytest.raises(RuntimeError, match="halfway"):
+            call_command("seed_demo_data", stdout=StringIO())
+        assert _counts() == before
+        monkeypatch.undo()
+        call_command("seed_demo_data", stdout=StringIO())  # and it simply runs again
+    assert Queue.objects.count() == 3
 
 
 def test_history_has_the_real_life_shapes_a_planner_expects(seeded: None) -> None:
@@ -82,7 +164,11 @@ def test_forecasts_are_live_and_rosters_are_in_the_planned_states(seeded: None) 
     statuses = {
         (week.week_start, week.queue.name): week.status for week in RosterWeek.objects.all()
     }
-    week0 = planning_monday(timezone.localdate())
+    # This week's Monday on any day, weekends too: the dashboard and the agent's schedule open on
+    # this week. Failure caught: seeding on a Saturday rostered from next week ("0 of 3").
+    today = timezone.localdate()
+    week0 = today - timedelta(days=today.weekday())
+    assert planning_monday(today) == week0
     for name in ("Service Desk", "Billing Support", "Night Desk"):
         assert statuses[(week0, name)] == RosterStatus.PUBLISHED
         assert statuses[(week0 + timedelta(days=7), name)] == RosterStatus.PUBLISHED

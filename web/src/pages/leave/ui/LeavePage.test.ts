@@ -273,11 +273,51 @@ describe('entitlements', () => {
     expect(backend.writes[0]).toEqual({
       method: 'PUT',
       path: '/api/v1/people/leave/types/1',
-      body: { daysPerYear: 20 },
+      body: { daysPerYear: 20, carryOverDays: 0 },
       csrf: 'test-csrf-token',
     })
     await waitFor(() =>
       expect(screen.getByTestId('entitlement-state-1')).toHaveTextContent('Confirmed'),
+    )
+  })
+
+  it('lets an admin allow unused days to move into next year', async () => {
+    const user = userEvent.setup()
+    await open('admin')
+    await user.click(await screen.findByRole('tab', { name: 'Entitlements' }))
+    const carry = await screen.findByLabelText(
+      'Days of Annual leave that may be carried into next year',
+    )
+    await user.clear(carry)
+    await user.type(carry, '5')
+    await user.click(
+      within(screen.getByRole('form', { name: 'Days a year for Annual leave' })).getByRole(
+        'button',
+        { name: 'Save' },
+      ),
+    )
+    await waitFor(() =>
+      expect(backend.writes[0]?.body).toEqual({ daysPerYear: 15, carryOverDays: 5 }),
+    )
+  })
+
+  it('cannot carry over a kind of leave with no limit', async () => {
+    await open('admin')
+    await userEvent.setup().click(await screen.findByRole('tab', { name: 'Entitlements' }))
+    expect(
+      await screen.findByLabelText('Days of Unpaid leave that may be carried into next year'),
+    ).toBeDisabled()
+  })
+
+  it('shows carried days in the balance', async () => {
+    seedScheduling()
+    backend.leaveTypes = LEAVE_TYPES
+    const balances = balancesOf()
+    balances.balances[0] = { ...balances.balances[0]!, carriedOver: 3 }
+    backend.balances = balances
+    await openScheduling('/leave', 'agent')
+    expect(await screen.findByTestId('balance-annual')).toHaveTextContent(
+      'Includes 3 carried over from last year',
     )
   })
 
@@ -293,7 +333,9 @@ describe('entitlements', () => {
         { name: 'Save' },
       ),
     )
-    await waitFor(() => expect(backend.writes[0]?.body).toEqual({ daysPerYear: null }))
+    await waitFor(() =>
+      expect(backend.writes[0]?.body).toEqual({ daysPerYear: null, carryOverDays: 0 }),
+    )
   })
 
   it('shows why it was refused', async () => {

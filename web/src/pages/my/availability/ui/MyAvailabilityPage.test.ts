@@ -11,6 +11,7 @@ const window = (over: Partial<AvailabilityWindow> = {}): AvailabilityWindow => (
   employeeId: 10,
   employee: 'Alex Agent',
   weekday: 0,
+  onDate: null,
   startTime: '12:00:00',
   endTime: '13:00:00',
   kind: 'unavailable',
@@ -68,6 +69,35 @@ describe('my availability', () => {
       csrf: 'test-csrf-token',
     })
     expect(await screen.findByTestId('day-Wednesday')).toHaveTextContent('08:00-10:30')
+  })
+
+  it('declares a time for one date only', async () => {
+    // Failure caught: a one-off ("I cannot work on the 18th") forced into a weekly repeat.
+    const user = userEvent.setup()
+    await open()
+    const form = await screen.findByRole('form', { name: 'Declare availability' })
+    await user.selectOptions(within(form).getByLabelText('Repeats'), 'One date')
+    expect(within(form).queryByLabelText('Day')).toBeNull()
+    const date = within(form).getByLabelText('Date')
+    await user.clear(date)
+    await user.type(date, '2099-12-18')
+    await user.click(within(form).getByRole('button', { name: 'Add' }))
+    await waitFor(() =>
+      expect(backend.writes.at(-1)?.body).toEqual({
+        onDate: '2099-12-18',
+        startTime: '09:00',
+        endTime: '17:00',
+        kind: 'unavailable',
+      }),
+    )
+    expect(await screen.findByTestId('date-2099-12-18')).toHaveTextContent('only')
+  })
+
+  it('lists one-off dates apart from the weekly times', async () => {
+    await open([window({ id: 1 }), window({ id: 2, weekday: 4, onDate: '2099-12-18' })])
+    expect(await screen.findByTestId('day-Monday')).toBeVisible()
+    expect(screen.queryByTestId('day-Friday')).toBeNull() // the dated Friday is not weekly
+    expect(screen.getByTestId('date-2099-12-18')).toHaveTextContent(/18 Dec only/)
   })
 
   it('shows why a window was refused', async () => {

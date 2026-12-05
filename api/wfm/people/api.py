@@ -61,7 +61,12 @@ def list_types(request: HttpRequest) -> list[LeaveTypeOut]:
 )
 def set_entitlement(request: HttpRequest, type_id: int, body: EntitlementIn) -> LeaveTypeOut:
     return _type_out(
-        services.set_entitlement(user=current_user(request), type_id=type_id, days=body.daysPerYear)
+        services.set_entitlement(
+            user=current_user(request),
+            type_id=type_id,
+            days=body.daysPerYear,
+            carry_over=body.carryOverDays,
+        )
     )
 
 
@@ -91,6 +96,7 @@ def get_balances(request: HttpRequest, year: int, employee_id: int | None = None
                 taken=float(b.taken),
                 pending=float(b.pending),
                 available=None if b.available is None else float(b.available),
+                carriedOver=float(b.carried),
             )
             for t, b in balances
         ],
@@ -206,6 +212,7 @@ def _type_out(t: LeaveType) -> LeaveTypeOut:
         name=t.name,
         paid=t.paid,
         daysPerYear=None if t.days_per_year is None else float(t.days_per_year),
+        carryOverDays=float(t.carry_over_days),
         confirmed=t.confirmed,
         restricted=t.restricted,
     )

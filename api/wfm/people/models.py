@@ -30,6 +30,8 @@ class LeaveType(models.Model):
     name = models.CharField(max_length=60)
     paid = models.BooleanField(default=True)
     days_per_year = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    # The most unused days that move into the next year (0: none, the default).
+    carry_over_days = models.DecimalField(max_digits=5, decimal_places=1, default=0)
     confirmed = models.BooleanField(default=False)  # a person confirmed the entitlement
     # Blackout periods and the limit on people away at once apply to leave that can wait. Sick,
     # family responsibility and maternity leave cannot, so they are never refused for those.
@@ -245,13 +247,15 @@ class AvailabilityQuerySet(ScopedQuerySet):
 
 
 class Availability(models.Model):
-    """A weekly window in which a person declares they cannot work, or would rather. Nothing
-    declared means nothing is known: it is not the same as available (SCH-08)."""
+    """A window in which a person declares they cannot work, or would rather: weekly, or on one
+    date (`on_date`). Nothing declared means nothing is known: it is not the same as available
+    (SCH-08)."""
 
     employee = models.ForeignKey(
         "scheduling.Employee", on_delete=models.CASCADE, related_name="availability"
     )
-    weekday = models.PositiveSmallIntegerField()  # Monday is 0
+    weekday = models.PositiveSmallIntegerField()  # Monday is 0 (the date's weekday when dated)
+    on_date = models.DateField(null=True, blank=True)  # one day only; empty repeats weekly
     start_time = models.TimeField()
     end_time = models.TimeField()  # 00:00 means the end of the day
     kind = models.CharField(max_length=12, choices=AvailabilityKind.choices)

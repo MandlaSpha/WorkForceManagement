@@ -272,6 +272,17 @@ Modules are sold separately, so each one can be switched off for a customer that
 | FEAT-05 | Switching a feature off **never deletes its data**; switching it back on restores it | M |
 | FEAT-06 | A **signed licence file** (modules + expiry, verified by the application) so VMK can grant, renew and lapse modules without redeploying; the customer's Admin sees what is licensed, read-only | S |
 
+### 3.17a White-label branding (added 4 Dec 2026)
+The product is sold to more than one contact centre, so nothing customer-specific is built into the code. Each deployment names its own product name, logo and colours; with none set it shows a neutral "Workforce Management" look. Gijima's development stack sets Gijima's.
+
+| ID | Requirement | Pri |
+|---|---|---|
+| BRAND-01 | Deployment settings (`WFM_BRAND_*`) name the **product**, the **customer**, a **logo** (with an optional badge colour), a **tagline**, a **footer** line and **brand colours** for light and dark. The login page, the sidebar and the browser tab use them; the tagline and footer show only when set | M |
+| BRAND-02 | The branding is served by a **public** endpoint (the login page needs it before sign-in). It holds nothing secret or personal | M |
+| BRAND-03 | Brand colours must pass **WCAG AA (4.5:1)** for button text, on their own tint and on the page, in the theme they are for; light and dark are set together. A colour that fails **stops the application starting** (as FEAT-03) | M |
+| BRAND-04 | The logo is a **same-origin** path to a .png, .svg or .webp the web container serves; no other host, so the page never loads anything from outside the deployment. Text settings are one short line of plain text, never rendered as HTML | M |
+| BRAND-05 | If the branding cannot be read the app still works and shows the neutral look; the web app re-checks every value and only `#rrggbb` colours reach the page's styles | M |
+
 ### 3.18 Added after re-reading the source requirements document (17 Oct 2026)
 The Gijima general WFM list and the Customer Services list (source: "The Workforce Management_Requirements.docx") name areas the first plan left out or only touched. They are now requirements and are planned in Phase 8 (tech spec section 8).
 
@@ -350,11 +361,11 @@ Items not covered by the source files or earlier drafts. Each has a home (phase 
 | G5 | **SA public holidays** and BCEA thresholds have no data source | Reference-data table seeded per year (admin-editable); BCEA limits as configuration, not code | Phase 2 |
 | G6 | **Employee master import format** undefined | Publish a CSV/xlsx template and validation rules before asking Gijima for the extract | Phase 1 |
 | G7 | **Session security** details: idle timeout, concurrent sessions, lockout | 30-min idle timeout (configurable), lockout after 5 failed logins, audited (AUD-07) | Phase 0 |
-| G8 | **Notifications** only listed, not designed (events, channels, preferences, templates) | Notification catalogue + in-app inbox + email; user can mute non-critical types | Phase 3 |
+| G8 | **Notifications** only listed, not designed (events, channels, preferences, templates) | Notification catalogue + in-app inbox + email; user can mute non-critical types. Built: in-app inbox, email copy (`WFM_NOTIFY_EMAIL`) that each person can turn off, retention clean-up; muting by kind is not built (tech spec 4.3m) | Phase 3 |
 | G9 | **Environments** not defined | dev (Compose), CI (ephemeral), UAT, prod; same image promoted; config by environment variables | Phase 0 |
 | G10 | **Performance/load testing** | Locust (MIT) scenario for 350 agents + 20 planners against UAT before go-live; NFR-02 targets as pass criteria | Phase 5 |
 | G11 | **Security testing** | Dependency audit, gitleaks, bandit in CI; OWASP ZAP baseline nightly; external pen test before go-live (Gijima IT Security) | Phase 0 / pre-go-live |
-| G12 | **Licence compliance** of dependencies (open-source-only rule) | Automated licence allow-list check in CI (standards §7) | Phase 0 |
+| G12 | **Licence compliance** of dependencies (open-source-only rule) | Automated licence allow-list check (standards §7): `just licences`, part of `just verify-full`; exceptions need an ADR (built 5 Dec 2026) | Phase 0 |
 | G13 | **Browser support** not stated | Latest 2 versions of Chrome, Edge, Firefox; Safari on iOS for the agent portal | Phase 0 |
 | G14 | **Locale and formats** | en-ZA: dates `17 Aug 2026`, 24-hour time, rands `R 1 234,56`? — confirm decimal separator with Gijima (SA government uses comma; most business software uses point) | Phase 0 |
 | G15 | **Data migration / cut-over** from current spreadsheets | Roster seed import (DAT-07) + parallel-run checklist (proposal §1.8) | Phase 6 |

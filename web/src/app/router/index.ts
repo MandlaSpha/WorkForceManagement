@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
 import { useSessionStore } from '@/entities/session'
@@ -15,6 +16,9 @@ declare module 'vue-router' {
     public?: boolean
   }
 }
+
+/** The current screen's name for the tab title; App.vue adds the product name (BRAND-01). */
+export const screenTitle = ref('')
 
 /** Screens that exist for real. Every other screen is an honest placeholder until its phase. */
 const BUILT_SCREENS: Partial<Record<NavKey, RouteRecordRaw['component']>> = {
@@ -103,7 +107,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     // Route *name* only: params and query strings can hold identifiers.
     recordRouteChange(String(to.name ?? 'unknown'))
     const item = NAV_ITEMS.find((i) => i.key === to.meta.navKey)
-    document.title = `${item?.label ?? (to.name === 'login' ? 'Sign in' : 'Gijima')} · Gijima WFM`
+    screenTitle.value = item?.label ?? (to.name === 'login' ? 'Sign in' : '')
   })
 
   return router

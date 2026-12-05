@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { BrandMark, useBrandingStore } from '@/entities/deployment/branding'
 import { homePathFor, type SessionUser } from '@/entities/session'
 import {
   DemoLogins,
@@ -12,9 +13,9 @@ import {
 } from '@/features/sign-in'
 import { ThemeToggle } from '@/features/toggle-theme'
 import { safeRedirect } from '@/shared/lib/redirect'
-import BrandMark from '@/shared/ui/BrandMark.vue'
 
 const route = useRoute()
+const brand = useBrandingStore()
 const router = useRouter()
 const form = ref<InstanceType<typeof SignInForm> | null>(null)
 const providers = ref<readonly SignInProvider[]>(LOCAL_ONLY)
@@ -40,9 +41,12 @@ async function onSignedIn(user: SessionUser): Promise<void> {
     <main class="w-full max-w-sm space-y-6">
       <div>
         <BrandMark />
-        <h1 class="mt-3 text-lg font-semibold text-ink">Workforce Management</h1>
-        <p class="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-          Technology people
+        <h1 class="mt-3 text-lg font-semibold text-ink">{{ brand.branding.productName }}</h1>
+        <p
+          v-if="brand.branding.tagline"
+          class="text-[10px] font-medium uppercase tracking-wider text-ink-muted"
+        >
+          {{ brand.branding.tagline }}
         </p>
       </div>
 
@@ -58,8 +62,8 @@ async function onSignedIn(user: SessionUser): Promise<void> {
 
       <DemoLogins v-if="loaded" @pick="(u, p) => form?.fill(u, p)" />
 
-      <p class="text-center text-[11px] text-ink-muted">
-        A proudly South African company focused on customer service.
+      <p v-if="brand.branding.footer" class="text-center text-[11px] text-ink-muted">
+        {{ brand.branding.footer }}
       </p>
     </main>
   </div>

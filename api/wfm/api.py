@@ -39,7 +39,7 @@ from wfm.utilisation.api import router as utilisation_router
 from wfm.utilisation.kpi_api import router as service_kpi_router
 
 api = NinjaAPI(
-    title="Gijima WFM API",
+    title="WFM API",
     version="1.0.0",
     urls_namespace="api-v1",
     docs_url="/docs",

@@ -53,6 +53,13 @@ describe('my schedule at phone width (MOB-01)', () => {
     expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('keeps the shift code apart from its times', async () => {
+    // Failure caught: "D109:00-17:30", the code run into the start time.
+    await open(true)
+    const day = await screen.findByTestId(`day-${MONTH}-15`)
+    expect(day.textContent).toContain('D1 · 09:00–17:30 (QueueA)')
+  })
+
   it('still lets the person switch to the month', async () => {
     await open(true)
     const user = userEvent.setup()

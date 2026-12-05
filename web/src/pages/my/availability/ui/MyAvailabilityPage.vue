@@ -10,6 +10,7 @@ import {
 } from '@/entities/availability'
 import { DeclareWindowForm, RemoveWindowButton } from '@/features/people/availability'
 import { ApiProblem, problemMessage } from '@/shared/api'
+import { formatDayLabel } from '@/shared/lib/datetime'
 import { NAV_ITEMS } from '@/shared/config'
 import NoticeBox from '@/shared/ui/NoticeBox.vue'
 import PageHeader from '@/shared/ui/PageHeader.vue'
@@ -21,12 +22,22 @@ const noRecord = computed(
     windows.error.value instanceof ApiProblem &&
     windows.error.value.code === 'availability.no_employee_record',
 )
-const byDay = computed(() =>
-  WEEKDAYS.map((name, index) => ({
+// Weekly windows by weekday, then one-off dates in date order.
+const byDay = computed(() => {
+  const all = windows.data.value ?? []
+  const weekly = WEEKDAYS.map((name, index) => ({
+    key: `day-${name}`,
     name,
-    items: (windows.data.value ?? []).filter((w) => w.weekday === index),
-  })).filter((d) => d.items.length > 0),
-)
+    items: all.filter((w) => w.onDate === null && w.weekday === index),
+  }))
+  const dates = [...new Set(all.flatMap((w) => (w.onDate ? [w.onDate] : [])))].sort()
+  const once = dates.map((d) => ({
+    key: `date-${d}`,
+    name: `${formatDayLabel(d)} only`,
+    items: all.filter((w) => w.onDate === d),
+  }))
+  return [...weekly, ...once].filter((d) => d.items.length > 0)
+})
 </script>
 
 <template>
@@ -47,8 +58,8 @@ const byDay = computed(() =>
           that covers them. <strong>Would rather work</strong> times are wishes the planner can see.
         </p>
         <p class="mt-1">
-          They repeat every week. If you declare nothing, the planner knows nothing: it does not
-          mean you are free.
+          They repeat every week, or apply to one date only. If you declare nothing, the planner
+          knows nothing: it does not mean you are free.
         </p>
       </NoticeBox>
 
@@ -69,9 +80,9 @@ const byDay = computed(() =>
         <ul v-else class="space-y-3" aria-label="Declared availability">
           <li
             v-for="d in byDay"
-            :key="d.name"
+            :key="d.key"
             class="rounded-xl border border-line bg-surface p-4"
-            :data-testid="`day-${d.name}`"
+            :data-testid="d.key"
           >
             <p class="text-sm font-semibold text-ink">{{ d.name }}</p>
             <ul class="mt-2 space-y-2">

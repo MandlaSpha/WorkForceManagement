@@ -14,7 +14,9 @@ async function open(role = 'planner') {
         team: 'Sam Lead',
         people: 3,
         contractedHours: '480.0',
-        awayHours: '48.0',
+        awayHours: '52.5',
+        leaveHours: '48.0',
+        activityHours: { meeting: '0.5', training: '4.0' },
         plannedPct: '10.0',
         assumedPct: '30.00',
       },
@@ -23,6 +25,8 @@ async function open(role = 'planner') {
         people: 1,
         contractedHours: '0.0',
         awayHours: '0.0',
+        leaveHours: '0.0',
+        activityHours: {},
         plannedPct: null,
         assumedPct: null,
       },
@@ -38,6 +42,18 @@ describe('shrinkage', () => {
     const row = await screen.findByTestId('team-Sam Lead')
     expect(row).toHaveTextContent('10.0%')
     expect(row).toHaveTextContent('30.0%')
+  })
+
+  it('shows leave and the time in training and meetings beside it', async () => {
+    // Failure caught: training hours hidden inside one "on leave" figure.
+    await open()
+    const row = await screen.findByTestId('team-Sam Lead')
+    expect(row).toHaveTextContent('48.0 h on leave')
+    expect(row.querySelector('[data-testid=activities]')).toHaveTextContent(
+      '0.5 h meetings · 4.0 h training in shifts',
+    )
+    expect(screen.getByTestId('team-No lead').querySelector('[data-testid=activities]')).toBeNull()
+    expect(screen.getByTestId('total-away')).toHaveTextContent('48 on leave, of 480 contracted')
   })
 
   it('shows a dash, not 0%, when a team has no contracted hours', async () => {

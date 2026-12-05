@@ -43,18 +43,18 @@ test('a planner checks an employee file, imports it, and importing it again chan
     '1 with a contract that is not permanent or seasonal',
   )
   await expect(page.getByTestId('emp-import-ignored')).toContainText('Favourite colour')
-  await expect(page.getByRole('table', { name: 'Employees' })).not.toContainText(
-    `Import Alpha ${id}`,
-  )
+  await expect(
+    page.getByRole('list', { name: 'Employees' }).getByText(`Import Alpha ${id}`),
+  ).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Import these' }).click()
   await expect(report).toContainText('Imported:')
-  const table = page.getByRole('table', { name: 'Employees' })
+  const table = page.getByRole('list', { name: 'Employees' }) // one card per person
   await expect(table).toContainText(`Import Alpha ${id}`)
   await expect(table).toContainText(`Import Beta ${id}`)
   await expect(table).not.toContainText(`Import Gamma ${id}`) // the bad row was skipped
   // Beta had no hours: the default is shown as a default, not as a contract fact.
-  const beta = table.getByRole('row').filter({ hasText: `Import Beta ${id}` })
+  const beta = table.getByRole('listitem').filter({ hasText: `Import Beta ${id}` })
   await expect(beta).toContainText('Default')
 
   // Checking the same file again: everyone is already up to date.

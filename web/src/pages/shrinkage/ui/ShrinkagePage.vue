@@ -24,6 +24,18 @@ const contracted = computed(() =>
   teams.value.reduce((sum, t) => sum + Number(t.contractedHours), 0),
 )
 const away = computed(() => teams.value.reduce((sum, t) => sum + Number(t.awayHours), 0))
+const onLeave = computed(() => teams.value.reduce((sum, t) => sum + Number(t.leaveHours), 0))
+// Training, meetings, coaching and other planned time off the phones inside published shifts.
+const REASONS: Record<string, string> = {
+  training: 'training',
+  meeting: 'meetings',
+  coaching: 'coaching',
+  other: 'other',
+}
+const reasons = (hours: Record<string, string>): string =>
+  Object.entries(hours)
+    .map(([kind, h]) => `${h} h ${REASONS[kind] ?? kind}`)
+    .join(' · ')
 const plannedAll = computed(() =>
   contracted.value > 0 ? (away.value / contracted.value) * 100 : null,
 )
@@ -75,7 +87,7 @@ const pct = (value: string | null | undefined) =>
             tint="brand"
             data-testid="total-planned"
           >
-            from approved leave
+            leave, training, meetings and coaching
           </StatTile>
           <StatTile
             label="Assumed, all kinds"
@@ -87,12 +99,13 @@ const pct = (value: string | null | undefined) =>
             what the queues plan for
           </StatTile>
           <StatTile
-            label="Hours on leave"
+            label="Hours away"
             :value="away"
             :format="(n) => formatNumber(n, 1)"
             tint="ok"
+            data-testid="total-away"
           >
-            of {{ formatNumber(contracted) }} contracted
+            {{ formatNumber(onLeave, 1) }} on leave, of {{ formatNumber(contracted) }} contracted
           </StatTile>
           <StatTile label="People" :value="people" tint="danger" />
         </ul>
@@ -115,9 +128,16 @@ const pct = (value: string | null | undefined) =>
                 {{ pct(t.plannedPct) }}
               </span>
               <span class="tabular-nums text-ink-muted">
-                {{ t.awayHours }} h on leave · assumed {{ pct(t.assumedPct) }}
+                {{ t.leaveHours }} h on leave · assumed {{ pct(t.assumedPct) }}
               </span>
             </div>
+            <p
+              v-if="Object.keys(t.activityHours).length > 0"
+              class="mt-1 text-right text-xs tabular-nums text-ink-muted"
+              data-testid="activities"
+            >
+              {{ reasons(t.activityHours) }} in shifts
+            </p>
             <div
               class="relative mt-2 h-2 rounded-full bg-surface-muted"
               role="img"

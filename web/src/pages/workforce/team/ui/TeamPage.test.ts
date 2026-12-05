@@ -180,3 +180,39 @@ describe('Team screen', () => {
     expect(screen.queryByRole('heading', { name: 'Team' })).toBeNull()
   })
 })
+
+describe('declared availability on the team cards', () => {
+  it("shows each person's cannot-work and would-rather times for the week", async () => {
+    // Failure caught: a planner opening every person one by one to learn who cannot work when.
+    seedScheduling()
+    backend.team = teamOverview()
+    const first = teamOverview().people[0]!
+    const base = {
+      id: 1,
+      employeeId: first.employeeId,
+      employee: first.name,
+      startTime: '12:00:00',
+      endTime: '13:00:00',
+    }
+    backend.weekAvailability = [
+      { ...base, weekday: 0, onDate: null, kind: 'unavailable' },
+      { ...base, id: 2, weekday: 4, onDate: '2026-05-29', kind: 'unavailable' },
+      { ...base, id: 3, weekday: 2, onDate: null, kind: 'preferred' },
+    ]
+    await openScheduling('/team', 'planner')
+    const declared = await screen.findByTestId(`declared-${first.empNo}`)
+    expect(declared).toHaveTextContent('Cannot work')
+    expect(declared).toHaveTextContent('Mon 12:00-13:00')
+    expect(declared).toHaveTextContent('29 May 12:00-13:00')
+    expect(declared).toHaveTextContent('Would rather')
+    expect(declared).toHaveTextContent('Wed 12:00-13:00')
+  })
+
+  it('shows nothing for someone who declared nothing', async () => {
+    seedScheduling()
+    backend.team = teamOverview()
+    await openScheduling('/team', 'lead')
+    await screen.findByRole('list', { name: 'People on the team' })
+    expect(screen.queryByTestId(/^declared-/)).toBeNull()
+  })
+})

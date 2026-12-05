@@ -1,4 +1,5 @@
-"""Planned shrinkage measured from approved leave, by team (SHR-01).
+"""Planned shrinkage measured from approved leave and from training, meetings, coaching and other
+planned time off the phones inside published shifts, by team (SHR-01).
 
 A team is the people who share a lead (`Employee.manager`); people with no lead are one group of
 their own. Everything starts from `Employee.objects.for_user(user)`; a lead is limited to their own
@@ -16,11 +17,27 @@ from wfm_engine import leave as leave_rules
 from wfm_engine import shrinkage as rules
 
 from wfm.accounts.models import Role, User
-from wfm.scheduling.models import Employee
+from wfm.scheduling.models import (
+    ActivityKind,
+    Employee,
+    RosterStatus,
+    ShiftActivity,
+    ShiftAssignment,
+)
 
 from .calendar import public_holidays
 from .models import LeaveRequest, LeaveStatus
 from .policy import ALL_SCOPE_ROLES
+
+# Time inside a shift that counts as shrinkage. Breaks and lunch are part of every shift and are
+# already in the hours a contract pays for, so they are not time away.
+SHRINKAGE_ACTIVITIES = (
+    ActivityKind.TRAINING,
+    ActivityKind.MEETING,
+    ActivityKind.COACHING,
+    ActivityKind.OTHER,
+)
+SLOT_HOURS = Decimal("0.5")
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +77,17 @@ def monthly(user: User, month: date) -> list[TeamShrinkage]:
         employee__in=people,
     ):
         leaves.setdefault(leave.employee_id, []).append(leave)
+    activities: dict[int, list[tuple[date, str, int]]] = {}
+    published = ShiftAssignment.objects.for_user(user).filter(
+        roster_week__status=RosterStatus.PUBLISHED,
+        day__gte=first,
+        day__lte=last,
+        employee__in=people,
+    )
+    for employee_id, day, kind, slots in ShiftActivity.objects.filter(
+        assignment__in=published, kind__in=SHRINKAGE_ACTIVITIES
+    ).values_list("assignment__employee_id", "assignment__day", "kind", "slots"):
+        activities.setdefault(employee_id, []).append((day, kind, slots))
 
     teams: dict[str, list[rules.Person]] = {}
     skilled: dict[str, dict[int, Decimal]] = {}  # per team: queue id to its assumption
@@ -72,9 +100,13 @@ def monthly(user: User, month: date) -> list[TeamShrinkage]:
         for leave in leaves.get(person.pk, []):
             span = (max(first, leave.start_date), min(last, leave.end_date))
             away |= set(leave_rules.working_day_list(*span, holidays))
+        by_reason: dict[str, Decimal] = {}
+        for day, kind, slots in activities.get(person.pk, []):
+            if window[0] <= day <= window[1]:
+                by_reason[kind] = by_reason.get(kind, Decimal(0)) + slots * SLOT_HOURS
         team = person.manager.name if person.manager else "No lead"
         teams.setdefault(team, []).append(
-            rules.Person(person.weekly_hours, len(employed), len(away & employed))
+            rules.Person(person.weekly_hours, len(employed), len(away & employed), by_reason)
         )
         skilled.setdefault(team, {}).update(
             {skill.queue_id: skill.queue.shrinkage_pct for skill in person.skills.all()}

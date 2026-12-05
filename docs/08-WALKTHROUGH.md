@@ -198,9 +198,15 @@ Everything below needs data. `seed_demo_data` fills an empty development databas
 invented contact centre (no real data anywhere). In order:
 
 1. `just dev`, then in the Aspire dashboard (http://localhost:15888) press **Start** on the
-   `seed-demo-data` resource. It runs once and refuses to run twice or outside development.
+   `seed-demo-data` resource. It refuses to run outside development.
    (Or: `uv run python manage.py seed_demo_data` in `api/`, with the database settings set.)
-2. It takes about 30 seconds and prints each step.
+2. It takes about 30 seconds and prints each step. The first run is all or nothing: if it stops
+   halfway nothing is kept, so just run it again.
+3. **Before every demo, press Start again.** On a database that already has the demo it brings it
+   up to today: call history up to yesterday, a forecast reaching the rostered weeks, rosters for
+   this week and the next two, with this week and next published. It only adds (what you changed
+   stays as it is) and does nothing when the demo is already current. Leave requests, swaps and
+   tickets keep their original dates, so some "waiting" items may be in the past.
 
 ### What you get, and the real-life story each part tells
 

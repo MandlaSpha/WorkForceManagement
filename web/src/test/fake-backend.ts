@@ -103,6 +103,29 @@ export const LOCAL_PROVIDER: FakeProvider = {
   restricted: false,
 }
 
+export interface FakeBranding {
+  productName: string
+  customerName: string
+  logoUrl: string | null
+  logoBadge: string | null
+  tagline: string | null
+  footer: string | null
+  light: { brand: string; brandSoft: string } | null
+  dark: { brand: string; brandSoft: string } | null
+}
+
+/** What the real API answers when a deployment names no branding. */
+export const NEUTRAL_FAKE_BRANDING: FakeBranding = {
+  productName: 'Workforce Management',
+  customerName: '',
+  logoUrl: null,
+  logoBadge: null,
+  tagline: null,
+  footer: null,
+  light: null,
+  dark: null,
+}
+
 /** Every sellable feature, as the real API lists them when nothing is switched off. */
 export const ALL_FEATURES = [
   'telephony',
@@ -123,6 +146,8 @@ export const backend = {
   features: [...ALL_FEATURES] as string[],
   signedIn: null as FakeUser | null,
   providers: [LOCAL_PROVIDER] as FakeProvider[],
+  /** What GET /system/branding answers; null makes it fail (the app must fall back). */
+  branding: { ...NEUTRAL_FAKE_BRANDING } as FakeBranding | null,
   /** The provider named in the last login request. */
   lastProvider: null as string | null,
   requests: [] as Array<{ method: string; path: string; csrf: string | null }>,
@@ -273,8 +298,12 @@ export const backend = {
   auditQueries: [] as string[],
   /** Notifications: the signed-in person's inbox. */
   inbox: { unread: 0, items: [] } as Inbox,
+  /** GET/PUT /notifications/preferences. */
+  notificationPreferences: { email: true, emailAvailable: false },
   /** Self-service: declared availability and the signed-in person's own schedule. */
   availability: [] as AvailabilityWindow[],
+  /** GET /people/availability/week: everyone's declared times. */
+  weekAvailability: [] as AvailabilityWindow[],
   mySchedule: null as MySchedule | null,
   noScheduleRecord: false,
   scheduleQueries: [] as string[],
@@ -325,6 +354,7 @@ export const backend = {
     this.features = [...ALL_FEATURES]
     this.requests = []
     this.providers = [LOCAL_PROVIDER]
+    this.branding = { ...NEUTRAL_FAKE_BRANDING }
     this.lastProvider = null
     this.months = []
     this.kpisByMonth = {}
@@ -355,6 +385,7 @@ export const backend = {
     this.requestQueries = []
     this.decision = { shiftsCleared: 0, shiftsRestored: 0, shiftsNotRestored: 0 }
     this.inbox = { unread: 0, items: [] }
+    this.notificationPreferences = { email: true, emailAvailable: false }
     this.users = []
     this.auditEvents = []
     this.auditChain = null
@@ -436,6 +467,7 @@ export const backend = {
     this.employeeImports = []
     this.unmapped = []
     this.availability = []
+    this.weekAvailability = []
     this.mySchedule = null
     this.noScheduleRecord = false
     this.scheduleQueries = []
@@ -493,6 +525,12 @@ export const handlers = [
   }),
 
   http.get('*/api/v1/auth/providers', () => HttpResponse.json(backend.providers)),
+
+  http.get('*/api/v1/system/branding', () =>
+    backend.branding
+      ? HttpResponse.json(backend.branding)
+      : problem(500, 'server.error', 'Something went wrong'),
+  ),
 
   http.post('*/api/v1/auth/login', async ({ request }) => {
     const csrf = request.headers.get('X-CSRFToken')
@@ -988,12 +1026,20 @@ export const handlers = [
   ),
 
   http.put('*/api/v1/people/leave/types/:id', async (info) => {
-    const sent = (await info.request.clone().json()) as { daysPerYear: number | null }
+    const sent = (await info.request.clone().json()) as {
+      daysPerYear: number | null
+      carryOverDays?: number | null
+    }
     const response = await schedulingWrite(info, 'PUT')
     if (!response.ok) return response
     backend.leaveTypes = backend.leaveTypes.map((t) =>
       t.id === Number(info.params.id)
-        ? { ...t, daysPerYear: sent.daysPerYear, confirmed: true }
+        ? {
+            ...t,
+            daysPerYear: sent.daysPerYear,
+            carryOverDays: sent.carryOverDays ?? t.carryOverDays,
+            confirmed: true,
+          }
         : t,
     )
     return HttpResponse.json(backend.leaveTypes.find((t) => t.id === Number(info.params.id)))
@@ -1718,6 +1764,18 @@ export const handlers = [
 
   http.get('*/api/v1/notifications', () => HttpResponse.json(backend.inbox)),
 
+  http.get('*/api/v1/notifications/preferences', () =>
+    HttpResponse.json(backend.notificationPreferences),
+  ),
+
+  http.put('*/api/v1/notifications/preferences', async (info) => {
+    const response = await schedulingWrite(info, 'PUT')
+    if (!response.ok) return response
+    const body = backend.writes.at(-1)?.body as { email: boolean }
+    backend.notificationPreferences = { ...backend.notificationPreferences, email: body.email }
+    return HttpResponse.json(backend.notificationPreferences)
+  }),
+
   http.post('*/api/v1/notifications/read-all', async (info) => {
     const response = await schedulingWrite(info, 'POST')
     if (!response.ok) return response
@@ -1744,6 +1802,8 @@ export const handlers = [
       : HttpResponse.json(backend.availability),
   ),
 
+  http.get('*/api/v1/people/availability/week', () => HttpResponse.json(backend.weekAvailability)),
+
   http.post('*/api/v1/people/availability', async (info) => {
     const sent = (await info.request.clone().json()) as Record<string, string | number>
     const response = await schedulingWrite(info, 'POST', 201)
@@ -1752,7 +1812,10 @@ export const handlers = [
       id: 100 + backend.availability.length,
       employeeId: 10,
       employee: 'Alex Agent',
-      weekday: Number(sent.weekday),
+      weekday: sent.onDate
+        ? (new Date(`${String(sent.onDate)}T12:00:00Z`).getUTCDay() + 6) % 7
+        : Number(sent.weekday),
+      onDate: sent.onDate ? String(sent.onDate) : null,
       startTime: `${String(sent.startTime)}:00`,
       endTime: `${String(sent.endTime)}:00`,
       kind: String(sent.kind),

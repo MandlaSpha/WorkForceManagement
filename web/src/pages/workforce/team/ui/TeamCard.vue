@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { shortWindow, type AvailabilityWindow } from '@/entities/availability'
 import { contractLine, hoursText, initials, type TeamPerson } from '@/entities/workforce/team'
 import RingGauge from '@/shared/ui/RingGauge.vue'
 
-const props = defineProps<{ person: TeamPerson; index: number }>()
+const props = withDefaults(
+  defineProps<{ person: TeamPerson; index: number; declared?: AvailabilityWindow[] }>(),
+  { declared: () => [] },
+)
+const cannot = computed(() =>
+  props.declared.filter((w) => w.kind === 'unavailable').map(shortWindow),
+)
+const rather = computed(() => props.declared.filter((w) => w.kind === 'preferred').map(shortWindow))
 const emit = defineEmits<{ open: [person: TeamPerson] }>()
 
 const tone = computed(() =>
@@ -70,6 +78,21 @@ const delay = computed(() => `${Math.min(props.index, 8) * 45}ms`)
         <div>
           <dt class="text-ink-muted">Shifts</dt>
           <dd class="mt-0.5 text-sm font-semibold tabular-nums text-ink">{{ person.shifts }}</dd>
+        </div>
+      </dl>
+
+      <dl
+        v-if="cannot.length > 0 || rather.length > 0"
+        class="mt-3 space-y-0.5 text-xs"
+        :data-testid="`declared-${person.empNo}`"
+      >
+        <div v-if="cannot.length > 0" class="flex gap-1.5">
+          <dt class="shrink-0 font-medium text-danger">Cannot work</dt>
+          <dd class="text-ink">{{ cannot.join(' · ') }}</dd>
+        </div>
+        <div v-if="rather.length > 0" class="flex gap-1.5">
+          <dt class="shrink-0 font-medium text-ink-muted">Would rather</dt>
+          <dd class="text-ink">{{ rather.join(' · ') }}</dd>
         </div>
       </dl>
 

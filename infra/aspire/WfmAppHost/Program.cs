@@ -110,7 +110,7 @@ builder.AddPythonApp("purge-e2e-data", apiDir, "manage.py")
 
 // On demand (press Start in the dashboard): fill the database with an invented, believable
 // contact centre (history, staff, forecasts, rosters, leave, tickets) for demonstrations. It
-// refuses outside development and when the demo data is already there.
+// refuses outside development. Pressed again later, it brings the demo up to today (adds only).
 builder.AddPythonApp("seed-demo-data", apiDir, "manage.py")
     .WithUv()
     .WithArgs("seed_demo_data")
@@ -192,6 +192,16 @@ var api = builder.AddPythonApp("api", apiDir, "manage.py")
     .WithEnvironment("WFM_BROKER_URL", valkey.Resource.UriExpression)
     .WithEnvironment("WFM_IDENTITY_PROVIDERS", identityProviders)
     .WithEnvironment("LDAP_BIND_PASSWORD", ldapAdminPassword)
+    // Gijima's white-label branding (BRAND-01..05). Other deployments set their own in .env;
+    // with none set the app shows the neutral "Workforce Management" look.
+    .WithEnvironment("WFM_BRAND_PRODUCT_NAME", "Gijima WFM")
+    .WithEnvironment("WFM_BRAND_CUSTOMER_NAME", "Gijima")
+    .WithEnvironment("WFM_BRAND_LOGO_URL", "/gijima-logo.png")
+    .WithEnvironment("WFM_BRAND_LOGO_BADGE", "#000000")
+    .WithEnvironment("WFM_BRAND_TAGLINE", "Technology people")
+    .WithEnvironment("WFM_BRAND_FOOTER", "A proudly South African company focused on customer service.")
+    .WithEnvironment("WFM_BRAND_COLOR", "#2a4fd0")
+    .WithEnvironment("WFM_BRAND_COLOR_DARK", "#7b95ff")
     .WaitForCompletion(seed)
     .WaitForCompletion(seedDirectory)
     .WaitFor(valkey);
@@ -228,7 +238,7 @@ builder.AddPythonExecutable("beat", apiDir, "celery")
 var otlpHttp = builder.Configuration["ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL"]
     ?? "http://localhost:19889";
 
-builder.AddViteApp("web", webDir)
+var web = builder.AddViteApp("web", webDir)
     .WithPnpm()
     .WithEnvironment("API_URL", api.GetEndpoint("http"))
     .WithEnvironment("OTLP_HTTP_URL", otlpHttp)
@@ -236,5 +246,7 @@ builder.AddViteApp("web", webDir)
     .WithEnvironment("VITE_DEMO_LOGINS", "1")
     .WithEnvironment("VITE_DEMO_PASSWORD", demoPassword)
     .WaitFor(api);
+// With Grafana on, the dev server also copies browser spans to its collector (ADR 0004).
+if (otlpMirror is not null) web.WithEnvironment("OTLP_MIRROR_URL", otlpMirror);
 
 builder.Build().Run();

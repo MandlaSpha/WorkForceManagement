@@ -125,4 +125,31 @@ describe('the notification bell', () => {
     await user.click(await screen.findByRole('button', { name: /^Notifications/ }))
     expect(await screen.findByTestId('notification-1')).toHaveTextContent(/ago|\d/)
   })
+
+  it('lets the person turn the email copy off, only where email is on offer', async () => {
+    // Failure caught: a switch shown where no email can be sent, or one that saves nothing.
+    backend.notificationPreferences = { email: true, emailAvailable: true }
+    const user = userEvent.setup()
+    await open([note()])
+    await user.click(await screen.findByRole('button', { name: /^Notifications/ }))
+    const box = await screen.findByRole('checkbox', { name: 'Email me these too' })
+    expect(box).toBeChecked()
+    await user.click(box)
+    await waitFor(() => expect(backend.notificationPreferences.email).toBe(false))
+    expect(backend.writes.at(-1)).toMatchObject({
+      method: 'PUT',
+      path: '/api/v1/notifications/preferences',
+      body: { email: false },
+      csrf: 'test-csrf-token',
+    })
+    await waitFor(() => expect(box).not.toBeChecked())
+  })
+
+  it('shows no email switch where the deployment sends no email', async () => {
+    await open([note()])
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /^Notifications/ }))
+    await screen.findByRole('list', { name: 'Your notifications' })
+    expect(screen.queryByRole('checkbox', { name: 'Email me these too' })).toBeNull()
+  })
 })

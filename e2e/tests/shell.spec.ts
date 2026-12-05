@@ -11,8 +11,10 @@ const nav = (page: import('@playwright/test').Page) =>
 
 test.describe('sign-in', () => {
   test('login page renders and is accessible', async ({ page }) => {
+    // The heading is the deployment's product name (BRAND-01), whatever this stack is set to.
+    const branding = await (await page.request.get('/api/v1/system/branding')).json()
     await page.goto('/login')
-    await expect(page.getByRole('heading', { name: 'Workforce Management' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: branding.productName })).toBeVisible()
     await page.screenshot({
       path: 'screenshots/login-light.png',
       fullPage: true,

@@ -624,3 +624,76 @@ class TestRejectReason:
         )
         assert response.status_code in (403, 404)
         assert LeaveRequest.objects.get(pk=request_id).decision_reason == ""
+
+
+def took_last_year(employee: Any, days: int, code: str = "annual") -> None:
+    """Approved leave in 2025 (the year before TODAY), recorded as the services would."""
+    LeaveRequest.objects.create(
+        employee=employee,
+        leave_type_id=kind(code),
+        start_date=date(2025, 3, 3),
+        end_date=date(2025, 3, 3),
+        days=days,
+        days_by_year={"2025": days},
+        status=LeaveStatus.APPROVED,
+        requested_by=User.objects.get(username="u-agent"),
+    )
+
+
+def annual_balance() -> dict[str, Any]:
+    body = login(Role.AGENT).get(f"{LEAVE}/balances", {"year": 2026}).json()
+    return next(b for b in body["balances"] if b["code"] == "annual")
+
+
+class TestCarryOver:
+    def set(self, days: Any, carry: Any) -> Any:
+        return login(Role.ADMIN).put(
+            f"{LEAVE}/types/{kind('annual')}",
+            {"daysPerYear": days, "carryOverDays": carry},
+            content_type="application/json",
+        )
+
+    def test_nothing_is_carried_until_an_admin_allows_it(self, week: dict[str, Any]) -> None:
+        took_last_year(week["e1"], 5)
+        b = annual_balance()
+        assert (b["entitlement"], b["carriedOver"], b["available"]) == (15, 0, 15)
+
+    def test_unused_days_move_into_the_new_year_up_to_the_cap(self, week: dict[str, Any]) -> None:
+        assert self.set(15, 5).json()["carryOverDays"] == 5
+        took_last_year(week["e1"], 7)  # 8 unused, capped at 5
+        b = annual_balance()
+        assert (b["entitlement"], b["carriedOver"], b["available"]) == (15, 5, 20)
+
+    def test_only_what_was_left_is_carried(self, week: dict[str, Any]) -> None:
+        self.set(15, 5)
+        took_last_year(week["e1"], 12)  # 3 unused
+        assert annual_balance()["carriedOver"] == 3
+
+    def test_carried_days_can_be_taken(self, week: dict[str, Any]) -> None:
+        # One day a year plus one carried: a two-day request fits only because of the carry.
+        self.set(1, 0)
+        assert ask(login(Role.AGENT), MON, TUE).status_code == 422
+        self.set(1, 1)
+        assert annual_balance()["available"] == 2
+        assert ask(login(Role.AGENT), MON, TUE).status_code == 201
+
+    def test_the_cap_is_checked_and_audited(self, week: dict[str, Any]) -> None:
+        assert self.set(15, 16).status_code == 422  # more than a year's entitlement
+        assert self.set(15, -1).status_code == 422
+        assert self.set(None, 2).status_code == 422  # no limit: nothing to carry
+        self.set(15, 4)
+        event = AuditEvent.objects.filter(action=Action.LEAVE_ENTITLEMENT_CHANGED).last()
+        assert event is not None
+        assert AuditChange.objects.filter(
+            event=event, field="carry_over_days", old_value="0.0", new_value="4"
+        ).exists()
+
+    @pytest.mark.parametrize("role", [r for r in Role if r != Role.ADMIN])
+    def test_only_an_admin_sets_it(self, role: Role, week: dict[str, Any]) -> None:
+        response = login(role).put(
+            f"{LEAVE}/types/{kind('annual')}",
+            {"daysPerYear": 15, "carryOverDays": 5},
+            content_type="application/json",
+        )
+        assert response.status_code == 403
+        assert LeaveType.objects.get(code="annual").carry_over_days == 0

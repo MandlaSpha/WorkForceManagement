@@ -2,6 +2,8 @@
 import { Users } from 'lucide-vue-next'
 import { computed, nextTick, ref } from 'vue'
 
+import { useWeekAvailability, type AvailabilityWindow } from '@/entities/availability'
+import { useSessionStore } from '@/entities/session'
 import {
   sortPeople,
   summaryParts,
@@ -32,6 +34,20 @@ const SORTS = [
   { key: 'hours', label: 'Hours' },
   { key: 'az', label: 'A-Z' },
 ] as const
+
+// Everyone's declared times for the week, on their cards (leads, planners and admins).
+const session = useSessionStore()
+const availability = useWeekAvailability(
+  computed(() => context.weekStart),
+  computed(() => ['lead', 'planner', 'admin'].includes(session.user?.role ?? '')),
+)
+const declaredBy = computed(() => {
+  const map = new Map<number, AvailabilityWindow[]>()
+  for (const w of availability.data.value ?? []) {
+    map.set(w.employeeId, [...(map.get(w.employeeId) ?? []), w])
+  }
+  return map
+})
 
 const data = computed(() => team.data.value)
 const people = computed(() => sortPeople(data.value?.people ?? [], sort.value))
@@ -121,6 +137,7 @@ async function closeDrawer(): Promise<void> {
           :key="person.employeeId"
           :person="person"
           :index="i"
+          :declared="declaredBy.get(person.employeeId) ?? []"
           @open="openDrawer"
         />
       </ul>

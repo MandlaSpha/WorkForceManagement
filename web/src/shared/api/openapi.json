@@ -1157,18 +1157,36 @@
             "title": "Kind",
             "type": "string"
           },
+          "onDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ondate"
+          },
           "startTime": {
             "format": "time",
             "title": "Starttime",
             "type": "string"
           },
           "weekday": {
-            "title": "Weekday",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday"
           }
         },
         "required": [
-          "weekday",
           "startTime",
           "endTime",
           "kind"
@@ -1199,6 +1217,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "onDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ondate"
+          },
           "startTime": {
             "format": "time",
             "title": "Starttime",
@@ -1214,6 +1244,7 @@
           "employeeId",
           "employee",
           "weekday",
+          "onDate",
           "startTime",
           "endTime",
           "kind"
@@ -1455,6 +1486,10 @@
             ],
             "title": "Available"
           },
+          "carriedOver": {
+            "title": "Carriedover",
+            "type": "number"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -1494,7 +1529,8 @@
           "entitlement",
           "taken",
           "pending",
-          "available"
+          "available",
+          "carriedOver"
         ],
         "title": "BalanceOut",
         "type": "object"
@@ -1676,6 +1712,88 @@
           "createdAt"
         ],
         "title": "BoardOut",
+        "type": "object"
+      },
+      "BrandingOut": {
+        "properties": {
+          "customerName": {
+            "title": "Customername",
+            "type": "string"
+          },
+          "dark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaletteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "footer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer"
+          },
+          "light": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaletteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "logoBadge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logobadge"
+          },
+          "logoUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logourl"
+          },
+          "productName": {
+            "title": "Productname",
+            "type": "string"
+          },
+          "tagline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tagline"
+          }
+        },
+        "required": [
+          "productName",
+          "customerName"
+        ],
+        "title": "BrandingOut",
         "type": "object"
       },
       "BudgetIn": {
@@ -3252,6 +3370,20 @@
       },
       "EntitlementIn": {
         "properties": {
+          "carryOverDays": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carryoverdays"
+          },
           "daysPerYear": {
             "anyOf": [
               {
@@ -4872,6 +5004,10 @@
       },
       "LeaveTypeOut": {
         "properties": {
+          "carryOverDays": {
+            "title": "Carryoverdays",
+            "type": "number"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -4914,6 +5050,7 @@
           "name",
           "paid",
           "daysPerYear",
+          "carryOverDays",
           "confirmed",
           "restricted"
         ],
@@ -6052,6 +6189,24 @@
         "title": "PageIn",
         "type": "object"
       },
+      "PaletteOut": {
+        "properties": {
+          "brand": {
+            "title": "Brand",
+            "type": "string"
+          },
+          "brandSoft": {
+            "title": "Brandsoft",
+            "type": "string"
+          }
+        },
+        "required": [
+          "brand",
+          "brandSoft"
+        ],
+        "title": "PaletteOut",
+        "type": "object"
+      },
       "PasswordIn": {
         "properties": {
           "password": {
@@ -6489,6 +6644,37 @@
           "productiveMinutesPerDay"
         ],
         "title": "PoolIn",
+        "type": "object"
+      },
+      "PreferencesIn": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "PreferencesIn",
+        "type": "object"
+      },
+      "PreferencesOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          },
+          "emailAvailable": {
+            "title": "Emailavailable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email",
+          "emailAvailable"
+        ],
+        "title": "PreferencesOut",
         "type": "object"
       },
       "ProposalOut": {
@@ -9983,6 +10169,13 @@
       },
       "TeamShrinkageOut": {
         "properties": {
+          "activityHours": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Activityhours",
+            "type": "object"
+          },
           "assumedPct": {
             "anyOf": [
               {
@@ -10000,6 +10193,10 @@
           },
           "contractedHours": {
             "title": "Contractedhours",
+            "type": "string"
+          },
+          "leaveHours": {
+            "title": "Leavehours",
             "type": "string"
           },
           "people": {
@@ -10027,6 +10224,8 @@
           "people",
           "contractedHours",
           "awayHours",
+          "leaveHours",
+          "activityHours",
           "plannedPct",
           "assumedPct"
         ],
@@ -11050,7 +11249,7 @@
   },
   "info": {
     "description": "",
-    "title": "Gijima WFM API",
+    "title": "WFM API",
     "version": "1.0.0"
   },
   "openapi": "3.1.0",
@@ -13604,6 +13803,68 @@
         ]
       }
     },
+    "/api/v1/notifications/preferences": {
+      "get": {
+        "operationId": "wfm_notifications_api_get_preferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RoleSessionAuth": []
+          }
+        ],
+        "summary": "Your notification settings",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "wfm_notifications_api_put_preferences",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RoleSessionAuth": []
+          }
+        ],
+        "summary": "Turn the email copy on or off",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/api/v1/notifications/read-all": {
       "post": {
         "operationId": "wfm_notifications_api_read_all",
@@ -14445,7 +14706,50 @@
             "RoleSessionAuth": []
           }
         ],
-        "summary": "Declare a weekly window you cannot work, or would rather work",
+        "summary": "Declare a window you cannot work, or would rather work: weekly, or on one date",
+        "tags": [
+          "people",
+          "people"
+        ]
+      }
+    },
+    "/api/v1/people/availability/week": {
+      "get": {
+        "operationId": "wfm_people_ess_api_week_availability",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week Start",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RoleSessionAuth": []
+          }
+        ],
+        "summary": "Everyone's declared times that apply in a week (a lead: their own team)",
         "tags": [
           "people",
           "people"
@@ -15299,7 +15603,7 @@
             "RoleSessionAuth": []
           }
         ],
-        "summary": "Planned shrinkage per team for a month, from approved leave",
+        "summary": "Planned shrinkage per team for a month: leave and planned time off the phones",
         "tags": [
           "people",
           "people"
@@ -17885,6 +18189,29 @@
         "summary": "What each queue requires",
         "tags": [
           "skills"
+        ]
+      }
+    },
+    "/api/v1/system/branding": {
+      "get": {
+        "description": "Public on purpose: the login page shows the logo before anyone signs in. Nothing here is\nsecret or personal (BRAND-02).",
+        "operationId": "wfm_core_api_branding",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "This deployment's product name, logo and colours",
+        "tags": [
+          "system"
         ]
       }
     },

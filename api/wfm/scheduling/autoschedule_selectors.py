@@ -56,7 +56,7 @@ def _windows(
     found: dict[int, list[rules_availability.Window]] = {}
     for row in Availability.objects.filter(employee_id__in=employee_ids, kind=kind):
         found.setdefault(row.employee_id, []).append(
-            rules_availability.window_of(row.weekday, row.start_time, row.end_time)
+            rules_availability.window_of(row.weekday, row.start_time, row.end_time, row.on_date)
         )
     return {k: tuple(v) for k, v in found.items()}
 

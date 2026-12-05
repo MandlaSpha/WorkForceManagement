@@ -13,6 +13,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 
+from django.db.models import Q
 from wfm_engine import continuity as engine
 from wfm_engine.availability import window_of
 
@@ -98,8 +99,8 @@ def teams(user: User, *, queue_id: int | None = None, team_id: int | None = None
 def _unavailable_min(windows: list[Availability], day: date) -> int:
     total = 0
     for w in windows:
-        if w.weekday == day.weekday():
-            span = window_of(w.weekday, w.start_time, w.end_time)
+        span = window_of(w.weekday, w.start_time, w.end_time, w.on_date)
+        if span.applies(day):
             total += (span.end_slot - span.start_slot) * 30
     return total
 
@@ -139,8 +140,10 @@ def mobilise(user: User, queue_id: int, day: date, scenario: str, lost_pct: int)
         .values_list("employee_id", flat=True)
     )
     windows: dict[int, list[Availability]] = {}
-    for w in Availability.objects.coverage_for(user, roles).filter(
-        employee_id__in=ids, kind=AvailabilityKind.UNAVAILABLE, weekday=day.weekday()
+    for w in (
+        Availability.objects.coverage_for(user, roles)
+        .filter(employee_id__in=ids, kind=AvailabilityKind.UNAVAILABLE, weekday=day.weekday())
+        .filter(Q(on_date__isnull=True) | Q(on_date=day))
     ):
         windows.setdefault(w.employee_id, []).append(w)
 

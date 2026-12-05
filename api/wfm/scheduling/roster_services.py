@@ -308,7 +308,7 @@ def _check_rules(
         raise _refused(user, queue, "roster.on_leave", "This person is on approved leave that day.")
 
     declared = [
-        rules_availability.window_of(w.weekday, w.start_time, w.end_time)
+        rules_availability.window_of(w.weekday, w.start_time, w.end_time, w.on_date)
         for w in Availability.objects.filter(employee=employee, kind=AvailabilityKind.UNAVAILABLE)
     ]
     if rules_availability.touches(declared, day, template.start_time, template.end_time):
