@@ -14700,6 +14700,49 @@
         ]
       }
     },
+    "/api/v1/people/availability/week": {
+      "get": {
+        "operationId": "wfm_people_ess_api_week_availability",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week Start",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RoleSessionAuth": []
+          }
+        ],
+        "summary": "Everyone's declared times that apply in a week (a lead: their own team)",
+        "tags": [
+          "people",
+          "people"
+        ]
+      }
+    },
     "/api/v1/people/availability/{window_id}": {
       "delete": {
         "operationId": "wfm_people_ess_api_remove_availability",

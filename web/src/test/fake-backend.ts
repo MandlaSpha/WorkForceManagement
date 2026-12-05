@@ -302,6 +302,8 @@ export const backend = {
   notificationPreferences: { email: true, emailAvailable: false },
   /** Self-service: declared availability and the signed-in person's own schedule. */
   availability: [] as AvailabilityWindow[],
+  /** GET /people/availability/week: everyone's declared times. */
+  weekAvailability: [] as AvailabilityWindow[],
   mySchedule: null as MySchedule | null,
   noScheduleRecord: false,
   scheduleQueries: [] as string[],
@@ -465,6 +467,7 @@ export const backend = {
     this.employeeImports = []
     this.unmapped = []
     this.availability = []
+    this.weekAvailability = []
     this.mySchedule = null
     this.noScheduleRecord = false
     this.scheduleQueries = []
@@ -1798,6 +1801,8 @@ export const handlers = [
       ? problem(422, 'availability.no_employee_record', 'Not on the employee list')
       : HttpResponse.json(backend.availability),
   ),
+
+  http.get('*/api/v1/people/availability/week', () => HttpResponse.json(backend.weekAvailability)),
 
   http.post('*/api/v1/people/availability', async (info) => {
     const sent = (await info.request.clone().json()) as Record<string, string | number>

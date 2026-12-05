@@ -442,3 +442,38 @@ class TestOneDay:
             403,
             404,
         )
+
+
+WEEK = f"{AV}/week"
+
+
+class TestTheWeekView:
+    def test_a_planner_sees_everyones_times_for_the_week(self, staff: dict[str, Any]) -> None:
+        declare(login(Role.AGENT), 0, "12:00", "13:00")
+        declare_on(colleague_client(), TUE, "09:00", "10:00")
+        declare_on(colleague_client(), NEXT_MON, "09:00", "10:00")  # another week
+        body = login().get(WEEK, {"week_start": str(MON)}).json()
+        assert sorted((w["employee"], w["weekday"], w["onDate"]) for w in body) == [
+            ("Person E001", 0, None),
+            ("Person E002", 1, str(TUE)),
+        ]
+
+    def test_a_lead_sees_only_their_own_team(self, staff: dict[str, Any]) -> None:
+        outsider = person("E003")
+        services_declare = login()  # a planner declares for someone outside the lead's team
+        declare(services_declare, 2, "09:00", "10:00", employeeId=outsider.pk)
+        declare(login(Role.AGENT), 0, "12:00", "13:00")
+        lead_view = login(Role.LEAD).get(WEEK, {"week_start": str(MON)}).json()
+        assert {w["employee"] for w in lead_view} == {"Person E001"}
+
+    @pytest.mark.parametrize("role", [Role.AGENT, Role.EXECUTIVE, Role.CUSTOMER_OPS])
+    def test_other_roles_are_refused(self, role: Role, staff: dict[str, Any]) -> None:
+        assert login(role).get(WEEK, {"week_start": str(MON)}).status_code == 403
+
+    @pytest.mark.parametrize("role", [Role.LEAD, Role.PLANNER, Role.ADMIN])
+    def test_the_roles_that_plan_may_read_it(self, role: Role, staff: dict[str, Any]) -> None:
+        assert login(role).get(WEEK, {"week_start": str(MON)}).status_code == 200
+
+    def test_a_week_must_start_on_a_monday(self, staff: dict[str, Any]) -> None:
+        response = login().get(WEEK, {"week_start": str(TUE)})
+        assert (response.status_code, response.json()["code"]) == (422, "availability.week_invalid")

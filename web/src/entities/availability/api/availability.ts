@@ -17,3 +17,12 @@ export async function removeWindow(windowId: number): Promise<void> {
     }),
   )
 }
+
+/** Everyone's declared times that apply in the week (a lead gets their own team). */
+export async function fetchWeekAvailability(weekStart: string): Promise<AvailabilityWindow[]> {
+  return unwrap(
+    await api.GET('/api/v1/people/availability/week', {
+      params: { query: { week_start: weekStart } },
+    }),
+  )
+}

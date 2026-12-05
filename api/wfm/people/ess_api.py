@@ -26,10 +26,12 @@ from .ess_schemas import (
     MyShiftOut,
 )
 from .models import Availability
-from .policy import SELF_ROLES
+from .policy import APPROVE_ROLES, SELF_ROLES
 
 router = Router(tags=["people"])
 SELF = RoleSessionAuth(*sorted(SELF_ROLES), feature=Feature.PEOPLE)
+# Reading everyone's declared times at once: the people who plan and approve.
+TEAM_READ = RoleSessionAuth(*sorted(APPROVE_ROLES), feature=Feature.PEOPLE)
 
 
 def _activities(shift: Any) -> list[MyActivityOut]:
@@ -77,6 +79,18 @@ def list_availability(
 ) -> list[AvailabilityOut]:
     employee = _employee(request, employee_id, "availability")
     return [_out(w) for w in selectors.windows(current_user(request), employee)]
+
+
+@router.get(
+    "/availability/week",
+    auth=TEAM_READ,
+    response=list[AvailabilityOut],
+    summary="Everyone's declared times that apply in a week (a lead: their own team)",
+)
+def week_availability(request: HttpRequest, week_start: date) -> list[AvailabilityOut]:
+    if week_start.weekday() != 0:
+        raise ApiError(422, "availability.week_invalid", "Availability refused", "Use a Monday.")
+    return [_out(w) for w in selectors.windows_in_week(current_user(request), week_start)]
 
 
 @router.post(
