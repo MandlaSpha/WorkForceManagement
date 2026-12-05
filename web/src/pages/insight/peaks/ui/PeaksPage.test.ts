@@ -35,6 +35,21 @@ describe('peaks and troughs', () => {
     expect(screen.getByTestId('busiest-intervals')).toHaveTextContent('Mon 03 Mar 10:30')
   })
 
+  it('gives every bar a colour and a length, the busiest in the brand colour', async () => {
+    // Failure caught: bars drawn with no colour (the shared bar rule paints with --seg), so every
+    // ranked list showed empty tracks.
+    await open()
+    const busiest = within(await screen.findByTestId('busiest-days')).getAllByTestId('rank-bar')
+    const quietest = within(screen.getByTestId('quietest-days')).getAllByTestId('rank-bar')
+    for (const bar of [...busiest, ...quietest]) {
+      expect(bar.style.getPropertyValue('--seg')).not.toBe('')
+      expect(parseFloat(bar.style.width)).toBeGreaterThan(0)
+    }
+    expect(busiest[0]?.style.width).toBe('100%')
+    expect(busiest[0]?.style.getPropertyValue('--seg')).toBe('var(--chart-1)')
+    expect(quietest[0]?.style.getPropertyValue('--seg')).toContain('color-mix')
+  })
+
   it('says in one plain sentence what the data shows', async () => {
     // Failure caught: a sentence that names a weekday or time the numbers do not support.
     await open()

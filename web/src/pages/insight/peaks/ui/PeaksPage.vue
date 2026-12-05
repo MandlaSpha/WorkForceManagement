@@ -298,6 +298,7 @@ const intervalRank = (list: ReadonlyArray<{ start: string; offered: number }>): 
           <RankedList
             title="Quietest days"
             testid="quietest-days"
+            tone="trough"
             :items="dayRank(data.quietestDays)"
           />
           <RankedList
@@ -308,6 +309,7 @@ const intervalRank = (list: ReadonlyArray<{ start: string; offered: number }>): 
           <RankedList
             title="Quietest half-hours while open (average a day)"
             testid="quietest-slots"
+            tone="trough"
             :items="slotRank(data.quietestSlots)"
           />
           <div class="md:col-span-2">
