@@ -40,6 +40,12 @@ def _offered_on(queue: Queue, day: date) -> int:
 
 
 @override_settings(DEBUG=False)
+def test_the_demo_plans_from_this_weeks_monday_whatever_the_day() -> None:
+    monday = date(2026, 11, 30)
+    for offset in range(7):  # Saturday and Sunday included
+        assert planning_monday(monday + timedelta(days=offset)) == monday
+
+
 def test_refuses_outside_development(monkeypatch: pytest.MonkeyPatch) -> None:
     # Invented data in a real customer's database would be mistaken for theirs.
     monkeypatch.delenv("WFM_ALLOW_DEMO_SEED", raising=False)
@@ -82,7 +88,11 @@ def test_forecasts_are_live_and_rosters_are_in_the_planned_states(seeded: None) 
     statuses = {
         (week.week_start, week.queue.name): week.status for week in RosterWeek.objects.all()
     }
-    week0 = planning_monday(timezone.localdate())
+    # This week's Monday on any day, weekends too: the dashboard and the agent's schedule open on
+    # this week. Failure caught: seeding on a Saturday rostered from next week ("0 of 3").
+    today = timezone.localdate()
+    week0 = today - timedelta(days=today.weekday())
+    assert planning_monday(today) == week0
     for name in ("Service Desk", "Billing Support", "Night Desk"):
         assert statuses[(week0, name)] == RosterStatus.PUBLISHED
         assert statuses[(week0 + timedelta(days=7), name)] == RosterStatus.PUBLISHED

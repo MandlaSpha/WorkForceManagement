@@ -313,9 +313,13 @@ const dayNumber = (iso: string) => String(Number(iso.slice(8)))
             >
               <p class="text-sm font-semibold text-ink">{{ formatDayLabel(d.day) }}</p>
               <p v-for="s in d.shifts" :key="s.shift + s.queue" class="mt-1 text-sm text-ink">
-                <span class="font-medium">{{ s.shift }}</span>
-                <span class="tabular-nums"> {{ clock(s.startTime) }}-{{ clock(s.endTime) }}</span>
-                <span class="text-ink-muted"> ({{ s.queue }})</span>
+                <!-- One text node with its own separators: whitespace between spans can collapse
+                     and run the code into the time ("D311:00"). -->
+                <span class="font-medium">{{ s.shift }}</span
+                ><span class="tabular-nums">{{
+                  ` · ${clock(s.startTime)}–${clock(s.endTime)}`
+                }}</span
+                ><span class="text-ink-muted">{{ ` (${s.queue})` }}</span>
                 <span
                   v-for="x in s.activities"
                   :key="x.startTime + x.kind"

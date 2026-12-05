@@ -9,7 +9,7 @@ What a presenter gets to talk about (see docs/08-WALKTHROUGH.md):
 - 12 weeks of call history for three queues, with peaks, a busy Monday, public holidays,
   month-end pressure, an outage day and a day the recorder was down.
 - Staff: full-time, part-time and seasonal, some skilled on two queues.
-- Forecasts for the next four weeks, published, and two campaign events that move them.
+- Forecasts for this week and the next three, published, and two campaign events that move them.
 - Rosters: this week and next published (next Monday deliberately short, next Thursday
   deliberately over-staffed), the week after still in draft, the fourth not started.
 - Leave in every state: approved and already applied to the roster, waiting with a visible effect
@@ -141,10 +141,11 @@ class Cast:
 
 
 def planning_monday(today: date) -> date:
-    """The Monday of the week the demo rosters from: this week on a weekday, and next week on a
-    weekend, when little of this one is left to roster."""
-    monday = today - timedelta(days=today.weekday())
-    return monday + timedelta(days=7) if today.weekday() >= 5 else monday
+    """The Monday of this week, whatever day the demo is seeded on. The whole week is forecast
+    and rostered, days already past included (as if planned last week), so "this week" on the
+    dashboard and the agent's schedule is never empty. Jumping to next week on a weekend made the
+    dashboard read "Rosters published 0 of 3" on a Saturday."""
+    return today - timedelta(days=today.weekday())
 
 
 class Command(BaseCommand):
@@ -326,12 +327,13 @@ class Command(BaseCommand):
             date_to=today + timedelta(days=9),
             uplift_pct=Decimal("20"),
         )
+        week0 = planning_monday(today)  # whole weeks, from this Monday (the rosters need it)
         for queue in queues.values():
             version = forecast_services.run_forecast(
                 user=cast.planner,
                 queue_id=queue.pk,
-                date_from=today,
-                date_to=today + timedelta(days=FORECAST_DAYS - 1),
+                date_from=week0,
+                date_to=week0 + timedelta(days=FORECAST_DAYS - 1),
                 label="Demo forecast",
             )
             forecast_services.publish_forecast(user=cast.planner, version_id=version.id)
@@ -355,8 +357,6 @@ class Command(BaseCommand):
             codes = SHIFTS_OF_QUEUE[queue_name]
             for offset in range(ROSTERED_WEEKS * 7):
                 day = week0 + timedelta(days=offset)
-                if day < max(today, week0):
-                    continue
                 week = offset // 7
                 scale = 1.0
                 if (week, day.weekday()) == SHORT_MONDAY[:2]:

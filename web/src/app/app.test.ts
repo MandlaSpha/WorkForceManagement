@@ -184,13 +184,14 @@ describe('what each role sees in the sidebar', () => {
 })
 
 describe('top bar', () => {
-  it('shows honest empty pickers until sites and queues exist', async () => {
+  it('shows an honest empty queue picker, and no site picker until sites exist', async () => {
+    // Failure caught: "No sites yet" on every Operate screen, a picker that could never fill.
     backend.signedIn = { username: 'planner', displayName: 'Pat Planner', role: 'planner' }
     await renderApp('/planner')
 
-    expect(await screen.findByRole('option', { name: 'No sites yet' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Site')).toBeDisabled()
+    expect(await screen.findByRole('option', { name: 'No queues yet' })).toBeInTheDocument()
     expect(screen.getByLabelText('Queue')).toBeDisabled()
+    expect(screen.queryByLabelText('Site')).not.toBeInTheDocument()
   })
 
   it('hides site and queue pickers from agents', async () => {
