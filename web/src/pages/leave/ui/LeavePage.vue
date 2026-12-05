@@ -174,6 +174,9 @@ const TABS = computed(() => [
                   {{ daysLeft(b.available, b.entitlement) }}
                 </p>
                 <p class="text-xs text-ink-muted">{{ b.taken }} taken, {{ b.pending }} waiting</p>
+                <p v-if="b.carriedOver > 0" class="text-xs text-ink-muted">
+                  Includes {{ b.carriedOver }} carried over from last year
+                </p>
               </li>
             </ul>
             <NoticeBox

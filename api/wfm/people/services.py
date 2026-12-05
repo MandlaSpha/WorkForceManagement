@@ -246,10 +246,22 @@ def _tell_about(actor: User, leave: LeaveRequest, what: str) -> None:
     )
 
 
-def set_entitlement(*, user: User, type_id: int, days: Decimal | None) -> LeaveType:
-    """Set a leave type's days a year (none: no limit) and mark it confirmed."""
+def set_entitlement(
+    *, user: User, type_id: int, days: Decimal | None, carry_over: Decimal | None = None
+) -> LeaveType:
+    """Set a leave type's days a year (none: no limit) and mark it confirmed. `carry_over` is the
+    most unused days that move into the next year (none: unchanged); it cannot exceed a year's
+    entitlement, and a kind of leave with no limit carries nothing."""
     if days is not None and not Decimal(0) <= days <= Decimal(366):
         raise _refuse(422, "leave.entitlement_invalid", "Days a year is between 0 and 366.")
+    if carry_over is not None and not (
+        Decimal(0) <= carry_over and (carry_over == 0 or (days is not None and carry_over <= days))
+    ):
+        raise _refuse(
+            422,
+            "leave.carry_over_invalid",
+            "Days carried over is between 0 and the days a year, and none without a limit.",
+        )
     with transaction.atomic():
         leave_type: LeaveType | None = (
             LeaveType.objects.select_for_update(no_key=True)
@@ -270,13 +282,27 @@ def set_entitlement(*, user: User, type_id: int, days: Decimal | None) -> LeaveT
                     None if days is None else str(days),
                 )
             )
+        if carry_over is None:  # unchanged, but never more than the new limit allows
+            carry_over = leave_type.carry_over_days if days is not None else Decimal(0)
+            carry_over = min(carry_over, days) if days is not None else carry_over
+        if leave_type.carry_over_days != carry_over:
+            changes.append(
+                audit.FieldChange(
+                    "leave_type",
+                    str(leave_type.pk),
+                    "carry_over_days",
+                    str(leave_type.carry_over_days),
+                    str(carry_over),
+                )
+            )
         if not leave_type.confirmed:
             changes.append(
                 audit.FieldChange("leave_type", str(leave_type.pk), "confirmed", "False", "True")
             )
         leave_type.days_per_year = days
+        leave_type.carry_over_days = carry_over
         leave_type.confirmed = True
-        leave_type.save(update_fields=["days_per_year", "confirmed"])
+        leave_type.save(update_fields=["days_per_year", "carry_over_days", "confirmed"])
         leave_type.refresh_from_db()
         if changes:
             audit.record(  # last write of the transaction

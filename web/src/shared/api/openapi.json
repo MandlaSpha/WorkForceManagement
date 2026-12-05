@@ -1455,6 +1455,10 @@
             ],
             "title": "Available"
           },
+          "carriedOver": {
+            "title": "Carriedover",
+            "type": "number"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -1494,7 +1498,8 @@
           "entitlement",
           "taken",
           "pending",
-          "available"
+          "available",
+          "carriedOver"
         ],
         "title": "BalanceOut",
         "type": "object"
@@ -3334,6 +3339,20 @@
       },
       "EntitlementIn": {
         "properties": {
+          "carryOverDays": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carryoverdays"
+          },
           "daysPerYear": {
             "anyOf": [
               {
@@ -4954,6 +4973,10 @@
       },
       "LeaveTypeOut": {
         "properties": {
+          "carryOverDays": {
+            "title": "Carryoverdays",
+            "type": "number"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -4996,6 +5019,7 @@
           "name",
           "paid",
           "daysPerYear",
+          "carryOverDays",
           "confirmed",
           "restricted"
         ],

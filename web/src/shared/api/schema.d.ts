@@ -3292,6 +3292,8 @@ export interface components {
         BalanceOut: {
             /** Available */
             available: number | null;
+            /** Carriedover */
+            carriedOver: number;
             /** Code */
             code: string;
             /** Entitlement */
@@ -3915,6 +3917,8 @@ export interface components {
         };
         /** EntitlementIn */
         EntitlementIn: {
+            /** Carryoverdays */
+            carryOverDays?: number | string | null;
             /** Daysperyear */
             daysPerYear: number | string | null;
         };
@@ -4538,6 +4542,8 @@ export interface components {
         };
         /** LeaveTypeOut */
         LeaveTypeOut: {
+            /** Carryoverdays */
+            carryOverDays: number;
             /** Code */
             code: string;
             /** Confirmed */

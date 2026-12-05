@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { leaveKeys, setEntitlement, type LeaveType } from '@/entities/leave'
 import { problemMessage } from '@/shared/api'
@@ -11,10 +11,16 @@ const props = defineProps<{ type: LeaveType }>()
 // Blank means no limit. A number input gives back a number once something is typed, so the
 // value is always read as text first.
 const days = ref(props.type.daysPerYear === null ? '' : String(props.type.daysPerYear))
+const carry = ref(String(props.type.carryOverDays))
+const noLimit = computed(() => String(days.value).trim() === '')
 const queryClient = useQueryClient()
 const save = useMutation({
   mutationFn: () =>
-    setEntitlement(props.type.id, String(days.value).trim() === '' ? null : Number(days.value)),
+    setEntitlement(
+      props.type.id,
+      noLimit.value ? null : Number(days.value),
+      noLimit.value ? 0 : Number(String(carry.value).trim() || '0'),
+    ),
   onSuccess: () => refreshQueries(queryClient, leaveKeys.all),
 })
 </script>
@@ -39,6 +45,18 @@ const save = useMutation({
       class="w-24 rounded-md border border-line bg-surface px-2 py-1 text-right text-sm tabular-nums text-ink"
       :aria-label="`Days a year of ${type.name}, blank for no limit`"
     />
+    <input
+      v-model="carry"
+      type="number"
+      min="0"
+      :max="noLimit ? 0 : Number(days)"
+      step="0.5"
+      :disabled="noLimit"
+      class="w-20 rounded-md border border-line bg-surface px-2 py-1 text-right text-sm tabular-nums text-ink disabled:opacity-50"
+      :aria-label="`Days of ${type.name} that may be carried into next year`"
+      :title="'Unused days that move into next year, at most'"
+    />
+    <span class="text-xs text-ink-muted">carried over</span>
     <AppButton type="submit" variant="ghost" :loading="save.isPending.value">Save</AppButton>
     <span
       class="rounded-full px-2 py-0.5 text-[11px] font-semibold"

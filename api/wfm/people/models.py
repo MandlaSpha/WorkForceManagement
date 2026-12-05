@@ -30,6 +30,8 @@ class LeaveType(models.Model):
     name = models.CharField(max_length=60)
     paid = models.BooleanField(default=True)
     days_per_year = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    # The most unused days that move into the next year (0: none, the default).
+    carry_over_days = models.DecimalField(max_digits=5, decimal_places=1, default=0)
     confirmed = models.BooleanField(default=False)  # a person confirmed the entitlement
     # Blackout periods and the limit on people away at once apply to leave that can wait. Sick,
     # family responsibility and maternity leave cannot, so they are never refused for those.

@@ -16,12 +16,14 @@ class LeaveTypeOut(Schema):
     name: str
     paid: bool
     daysPerYear: float | None  # noqa: N815 - none means no limit
+    carryOverDays: float  # noqa: N815 - the most unused days that move into the next year
     confirmed: bool  # false while it is the BCEA default nobody has confirmed
     restricted: bool  # blackout periods and the away-at-once limit apply to it
 
 
 class EntitlementIn(Schema):
     daysPerYear: Decimal | None  # noqa: N815
+    carryOverDays: Decimal | None = None  # noqa: N815 - none: leave it as it is
 
 
 class BalanceOut(Schema):
@@ -32,6 +34,7 @@ class BalanceOut(Schema):
     taken: float
     pending: float
     available: float | None
+    carriedOver: float  # noqa: N815 - unused days brought from last year, included in available
 
 
 class BalancesOut(Schema):

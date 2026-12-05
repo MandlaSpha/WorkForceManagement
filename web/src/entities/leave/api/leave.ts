@@ -63,11 +63,12 @@ export async function fetchImpact(requestId: number): Promise<Impact> {
 export async function setEntitlement(
   typeId: number,
   daysPerYear: number | null,
+  carryOverDays: number | null = null,
 ): Promise<LeaveType> {
   return unwrap(
     await api.PUT('/api/v1/people/leave/types/{type_id}', {
       params: { path: { type_id: typeId } },
-      body: { daysPerYear },
+      body: { daysPerYear, carryOverDays },
     }),
   )
 }

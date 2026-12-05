@@ -133,3 +133,17 @@ class TestConcurrentLeave:
         from wfm_engine.leave import first_day_over_limit
 
         assert first_day_over_limit(self.DAYS, {}, 1) is None
+
+
+def test_unused_days_are_carried_up_to_the_cap_and_never_for_no_limit() -> None:
+    from wfm_engine.leave import balance, carried_over
+
+    assert carried_over(Decimal(15), Decimal(7), Decimal(5)) == Decimal(5)
+    assert carried_over(Decimal(15), Decimal(12), Decimal(5)) == Decimal(3)
+    assert carried_over(Decimal(15), Decimal(20), Decimal(5)) == Decimal(
+        0
+    )  # overdrawn last year: nothing, never negative
+    assert carried_over(Decimal(15), Decimal(0), Decimal(0)) == Decimal(0)  # not allowed
+    assert carried_over(None, Decimal(0), Decimal(5)) == Decimal(0)  # no limit: nothing to carry
+    assert balance(Decimal(15), Decimal(2), Decimal(1), Decimal(5)).available == Decimal(17)
+    assert balance(None, Decimal(2), Decimal(1), Decimal(5)).available is None

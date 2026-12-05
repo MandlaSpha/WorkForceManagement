@@ -74,10 +74,18 @@ def days_in_year(employee: Employee, leave_type: LeaveType, year: int, status: s
 
 
 def balance(employee: Employee, leave_type: LeaveType, year: int) -> rules.Balance:
+    carried = Decimal(0)
+    if leave_type.days_per_year is not None and leave_type.carry_over_days > 0:
+        carried = rules.carried_over(
+            leave_type.days_per_year,
+            days_in_year(employee, leave_type, year - 1, LeaveStatus.APPROVED),
+            leave_type.carry_over_days,
+        )
     return rules.balance(
         leave_type.days_per_year,
         days_in_year(employee, leave_type, year, LeaveStatus.APPROVED),
         days_in_year(employee, leave_type, year, LeaveStatus.PENDING),
+        carried,
     )
 
 

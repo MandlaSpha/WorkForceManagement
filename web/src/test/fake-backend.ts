@@ -1023,12 +1023,20 @@ export const handlers = [
   ),
 
   http.put('*/api/v1/people/leave/types/:id', async (info) => {
-    const sent = (await info.request.clone().json()) as { daysPerYear: number | null }
+    const sent = (await info.request.clone().json()) as {
+      daysPerYear: number | null
+      carryOverDays?: number | null
+    }
     const response = await schedulingWrite(info, 'PUT')
     if (!response.ok) return response
     backend.leaveTypes = backend.leaveTypes.map((t) =>
       t.id === Number(info.params.id)
-        ? { ...t, daysPerYear: sent.daysPerYear, confirmed: true }
+        ? {
+            ...t,
+            daysPerYear: sent.daysPerYear,
+            carryOverDays: sent.carryOverDays ?? t.carryOverDays,
+            confirmed: true,
+          }
         : t,
     )
     return HttpResponse.json(backend.leaveTypes.find((t) => t.id === Number(info.params.id)))
