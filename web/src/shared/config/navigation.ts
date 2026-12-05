@@ -241,7 +241,7 @@ export const NAV_ITEMS = [
     icon: 'clipboard-check',
     feature: 'people',
     phase: 4,
-    subtitle: 'Time away from the phones by team, measured from approved leave.',
+    subtitle: 'Time away from the phones by team: approved leave, training, meetings and coaching.',
   },
   {
     key: 'balance',

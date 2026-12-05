@@ -10169,6 +10169,13 @@
       },
       "TeamShrinkageOut": {
         "properties": {
+          "activityHours": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Activityhours",
+            "type": "object"
+          },
           "assumedPct": {
             "anyOf": [
               {
@@ -10186,6 +10193,10 @@
           },
           "contractedHours": {
             "title": "Contractedhours",
+            "type": "string"
+          },
+          "leaveHours": {
+            "title": "Leavehours",
             "type": "string"
           },
           "people": {
@@ -10213,6 +10224,8 @@
           "people",
           "contractedHours",
           "awayHours",
+          "leaveHours",
+          "activityHours",
           "plannedPct",
           "assumedPct"
         ],
@@ -15590,7 +15603,7 @@
             "RoleSessionAuth": []
           }
         ],
-        "summary": "Planned shrinkage per team for a month, from approved leave",
+        "summary": "Planned shrinkage per team for a month: leave and planned time off the phones",
         "tags": [
           "people",
           "people"

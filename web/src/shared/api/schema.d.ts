@@ -1465,7 +1465,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Planned shrinkage per team for a month, from approved leave */
+        /** Planned shrinkage per team for a month: leave and planned time off the phones */
         get: operations["wfm_people_shrinkage_api_shrinkage"];
         put?: never;
         post?: never;
@@ -6465,12 +6465,18 @@ export interface components {
         };
         /** TeamShrinkageOut */
         TeamShrinkageOut: {
+            /** Activityhours */
+            activityHours: {
+                [key: string]: string;
+            };
             /** Assumedpct */
             assumedPct: string | null;
             /** Awayhours */
             awayHours: string;
             /** Contractedhours */
             contractedHours: string;
+            /** Leavehours */
+            leaveHours: string;
             /** People */
             people: number;
             /** Plannedpct */

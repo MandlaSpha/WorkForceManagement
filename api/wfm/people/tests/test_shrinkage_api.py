@@ -1,4 +1,5 @@
-"""Planned shrinkage from approved leave (SHR-01): the numbers, and who may see them."""
+"""Planned shrinkage from approved leave and planned time off the phones (SHR-01): the numbers,
+and who may see them."""
 
 from __future__ import annotations
 
@@ -10,8 +11,15 @@ from django.test import Client
 
 from wfm.accounts.models import Role, User
 from wfm.people.models import LeaveRequest, LeaveStatus, LeaveType
-from wfm.scheduling.models import Employee
-from wfm.scheduling.tests.helpers import person
+from wfm.scheduling.models import (
+    ActivityKind,
+    Employee,
+    RosterStatus,
+    RosterWeek,
+    ShiftActivity,
+    ShiftAssignment,
+)
+from wfm.scheduling.tests.helpers import person, queue, shift
 
 from .team import lead_of
 
@@ -41,6 +49,29 @@ def leave(
         days=1,
         status=status,
         requested_by=admin,
+    )
+
+
+def activity(
+    employee: Employee,
+    day: str,
+    kind: str,
+    slots: int,
+    status: str = RosterStatus.PUBLISHED,
+) -> ShiftActivity:
+    """A shift on `day` in a roster week of `status`, with one activity of `slots` half-hours."""
+    admin, _ = User.objects.get_or_create(username="u-admin", defaults={"role": Role.ADMIN})
+    when = date.fromisoformat(day)
+    monday = date.fromordinal(when.toordinal() - when.weekday())
+    week, _ = RosterWeek.objects.get_or_create(
+        queue=queue(), week_start=monday, defaults={"status": status}
+    )
+    template = shift(f"T{ShiftAssignment.objects.count()}", "09:00", "17:30", 480)
+    a = ShiftAssignment.objects.create(
+        roster_week=week, employee=employee, day=when, template=template
+    )
+    return ShiftActivity.objects.create(
+        assignment=a, kind=kind, offset_slots=2, slots=slots, created_by=admin
     )
 
 
@@ -105,6 +136,28 @@ class TestTheNumbers:
         team = lead_team()
         assert (team["awayHours"], team["plannedPct"]) == ("8.0", "10.0")
 
+    def test_training_and_meetings_in_published_shifts_add_to_leave(self) -> None:
+        # Failure caught: a team in training all month reported as fully available.
+        e = person("E001")
+        lead_of(e)
+        leave(e, "2031-03-03", "2031-03-03")  # 8 hours
+        activity(e, "2031-03-11", ActivityKind.TRAINING, 8)  # 4 hours
+        activity(e, "2031-03-12", ActivityKind.MEETING, 2)  # 1 hour
+        team = lead_team()
+        assert (team["leaveHours"], team["awayHours"], team["plannedPct"]) == ("8.0", "13.0", "8.1")
+        assert team["activityHours"] == {"meeting": "1.0", "training": "4.0"}
+
+    def test_breaks_lunch_drafts_and_other_months_are_not_shrinkage(self) -> None:
+        # Failure caught: lunch counted as time away; a draft plan or next month's shift counted.
+        e = person("E001")
+        lead_of(e)
+        activity(e, "2031-03-11", ActivityKind.LUNCH, 1)
+        activity(e, "2031-03-12", ActivityKind.BREAK, 1)
+        activity(e, "2031-03-18", ActivityKind.TRAINING, 4, status=RosterStatus.DRAFT)
+        activity(e, "2031-04-01", ActivityKind.TRAINING, 4)
+        team = lead_team()
+        assert (team["awayHours"], team["activityHours"]) == ("0.0", {})
+
     def test_unplanned_shrinkage_is_never_claimed_to_be_measured(self) -> None:
         # Failure caught: an attendance figure invented where there is no feed.
         person("E001")
@@ -122,9 +175,10 @@ class TestWhoSeesWhat:
         other.manager = person("L002", user=other_lead_user)
         other.save(update_fields=["manager"])
         leave(other, "2031-03-03", "2031-03-04")
+        activity(other, "2031-03-11", ActivityKind.TRAINING, 8)
         rows = teams(client(Role.LEAD))
         assert [t["team"] for t in rows] == ["Person L001"]
-        assert rows[0]["awayHours"] == "0.0"
+        assert (rows[0]["awayHours"], rows[0]["activityHours"]) == ("0.0", {})
 
     def test_planner_and_admin_see_every_team_and_people_with_no_lead(self) -> None:
         lead_of(person("E001"))
