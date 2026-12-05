@@ -1,6 +1,6 @@
 # ADR 0005: A locally served open-weight model for the Copilot (optional)
 
-Status: Proposed, 4 December 2026. This settles requirement AI-10 (model provider and data residency) for development and for any deployment that chooses to switch it on. It needs the owner's sign-off before a hosted environment enables it. Until then the Copilot answers from fixed rules alone, exactly as Copilot v1 (tech spec section 15), and nothing in this record changes that default.
+Status: **Accepted, 5 December 2026** (proposed 4 December 2026; signed off by the owner on 5 December 2026). This settles requirement AI-10 (model provider and data residency): a self-hosted open-weight model on the same server as the API. A deployment may now switch it on by setting the two variables below; it stays off where they are not set, and then the Copilot answers from fixed rules alone, exactly as Copilot v1 (tech spec section 15). Before switching it on in a hosted environment, run the live-model suite there once (Consequences).
 
 ## Context
 Copilot v1 is rule-based: a question matches a fixed pattern, one read tool runs, and a template writes the answer. It is safe by construction, but it only understands the wording its patterns expect. "How are we tracking on billing?" or "are we OK for Friday morning?" get "I can't answer that yet" even when a tool holds the answer.

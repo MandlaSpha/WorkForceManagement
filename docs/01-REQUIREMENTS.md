@@ -173,7 +173,7 @@ Priority: **M** = must (MVP), **S** = should (phase 2), **C** = could (later). U
 ### 3.12 Copilot (role-scoped AI assistant) — v1 built 29 Oct 2026 (rule-based, read-only); model-backed adapter parked
 Decision (12 Oct 2026): neither the UIF specification nor the Gijima requirements ask for an AI assistant, so it is **out of the current scope, phases and test plan**. The reference app has one (Copilot page, roster Assistant button); we do not build it now. The rules below are kept so that, if it is ever requested, it is added safely: it may only answer from data the asking user is already allowed to see, as a convenience over the existing authorised API and never a second route to the data.
 
-Update, 29 Oct 2026: the owner asked for version 1 with a pluggable answerer, a rule-based default, core questions per role and read-only behaviour. AI-01 to AI-09 and AI-11 are built for that scope (tech spec section 15). AI-10 (provider and residency of a *model*) stays open: v1 sends nothing to any model. Pay and overtime-money questions are refused for every role in v1.
+Update, 29 Oct 2026: the owner asked for version 1 with a pluggable answerer, a rule-based default, core questions per role and read-only behaviour. AI-01 to AI-09 and AI-11 are built for that scope (tech spec section 15). AI-10 (provider and residency of a *model*) was open: v1 sends nothing to any model. **Decided 5 Dec 2026 (ADR 0005, signed off by the owner): a self-hosted open-weight model on the same server, used only where it is switched on.** Pay and overtime-money questions are refused for every role in v1.
 
 | ID | Requirement | Pri | Source |
 |---|---|---|---|

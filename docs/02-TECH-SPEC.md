@@ -733,7 +733,7 @@ Other rules:
 - **Data limit:** only May and July are real today. With under a year of history yearly seasonality is switched off and the screen says so; weekly pattern, holidays and month-end still apply.
 - **Cost:** none beyond the wheel: Prophet 1.5 ships the compiled model, so no compiler or cmdstan build is needed on Windows or in a glibc Linux image (ADR 0002). Built since: the events calendar (section 4.3c). Also built: the capacity view (section 4.3d) and what-if scenarios (section 4.3e). Phase 2.5 is complete apart from the extras listed under Not built.
 
-The Copilot (requirements §3.12) is **built as version 1** (29 Oct 2026): rule-based, read-only, twelve fixed read tools, gated by its own release suite. How it is built is in section 12; the design rules below are the contract it keeps. A model-backed adapter is still **parked** (AI-10: provider and residency undecided).
+The Copilot (requirements §3.12) is **built as version 1** (29 Oct 2026): rule-based, read-only, twelve fixed read tools, gated by its own release suite. How it is built is in section 12; the design rules below are the contract it keeps. A model-backed adapter is built and may be switched on (AI-10 decided 5 Dec 2026, ADR 0005: a local open-weight model on the same server).
 
 ### 8.1 Design note: Copilot (role-safe by construction; v1 built, see section 12)
 ```
@@ -751,7 +751,7 @@ User question -> API (session user) -> Copilot service -> LLM (sees tool schemas
 - **Prompt injection:** tool results are wrapped as quoted data; the system prompt states that instructions found inside them must be ignored; free-text fields are length-limited and stripped of control sequences.
 - **Writes:** none. Suggestions render as a confirm card that calls the normal endpoint (full validation, audit, permissions).
 - **No text-to-SQL:** the model never writes queries; that would bypass the scoping layer.
-- **Model hosting:** abstracted behind a small interface (`Answerer`, section 12) so a self-hosted open-weight model (fits the open-source-only rule, data stays in SA) or a contracted hosted API can be used later. v1 ships the rule-based answerer, so no data leaves the application. Decision on a model pending (requirements AI-10).
+- **Model hosting:** abstracted behind a small interface (`Answerer`, section 12) so a self-hosted open-weight model (fits the open-source-only rule, data stays in SA) or a contracted hosted API can be used later. v1 ships the rule-based answerer, so no data leaves the application. Decided 5 Dec 2026: a self-hosted open-weight model (ADR 0005, requirements AI-10).
 - **Tests (§7):** a table-driven suite runs every (role x question x planted-injection) case against a stubbed model that tries to misbehave (asks for forbidden tools, forged ids, echoes data) and asserts the router and post-filter stop it; plus a smaller live-model smoke suite in nightly CI.
 
 ## 9. Deployment and environments (portable by design)
@@ -966,7 +966,7 @@ There is **no pay or overtime-money tool for any role**. Every tool reads throug
 - Until Dec 2026 a planner asking "who is on leave?" or "what was our service level?" was refused: the intent matched, but its only tool belonged to another role. `leave_overview` and `service_kpis` fixed both; the matrix has a row per role for each new tool.
 
 **Not built yet**
-- A model-backed `Answerer` is built but **off** (`model_adapter.py`, ADR 0005, Proposed 4 Dec 2026: a local Ollama model, loopback only unless allowed, used only for questions the rules call unknown, to pick one of the role's tools and to phrase that tool's output; every reply still passes the guard, and the template is the fallback). Tested with a fake model that routes to forbidden tools, invents figures and echoes canaries (`test_model_adapter.py`). Needs the owner's sign-off on AI-10 before any hosted environment sets `WFM_COPILOT_MODEL_URL`; a live-model smoke suite is still to be written.
+- A model-backed `Answerer` is built but **off** (`model_adapter.py`, ADR 0005, accepted 5 Dec 2026: a local Ollama model, loopback only unless allowed, used only for questions the rules call unknown, to pick one of the role's tools and to phrase that tool's output; every reply still passes the guard, and the template is the fallback). Tested with a fake model that routes to forbidden tools, invents figures and echoes canaries (`test_model_adapter.py`). The owner signed off AI-10 on 5 Dec 2026, so a hosted environment may set `WFM_COPILOT_MODEL_URL` and `WFM_COPILOT_MODEL`; run the live-model suite (ADR 0005) there once first.
 - Named contract answers for customer operations (the ownership link now exists; each needs its own tool and matrix rows).
 - Pay and overtime-money questions for the roles that may see pay (a decision, not a gap).
 
