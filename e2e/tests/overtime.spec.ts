@@ -44,7 +44,7 @@ test('overtime is asked for, approved and priced from the salary on file, which 
   await add.getByLabel('Employee number').fill(`O${id}`)
   await add.getByLabel('Name', { exact: true }).fill(name)
   await add.getByRole('button', { name: 'Add employee' }).click()
-  await expect(page.getByRole('table', { name: 'Employees' }).getByText(name)).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Employees' }).getByText(name)).toBeVisible()
   await signOut(page)
 
   await signIn(page, 'admin')
@@ -154,7 +154,7 @@ test('worked time is reconciled against what was approved, standby and a call-ou
   await add.getByLabel('Employee number').fill(`R${id}`)
   await add.getByLabel('Name', { exact: true }).fill(name)
   await add.getByRole('button', { name: 'Add employee' }).click()
-  await expect(page.getByRole('table', { name: 'Employees' }).getByText(name)).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Employees' }).getByText(name)).toBeVisible()
   await signOut(page)
 
   await signIn(page, 'admin')

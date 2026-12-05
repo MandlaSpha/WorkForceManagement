@@ -11,6 +11,10 @@ import { rand, randomMonday } from './report'
  * The queue itself then carries that target (the staffing maths reads the queue), planners can read
  * the contract and see it is measured and modelled honestly, and only the admin can change it.
  */
+/** One contract's card (the list became cards in the restyle; nested lists hold its queues). */
+const contractCard = (page: import('@playwright/test').Page, customer: string) =>
+  page.getByRole('list', { name: 'Contracts' }).getByRole('listitem').filter({ hasText: customer })
+
 test.beforeAll(() => {
   if (!PASSWORD) throw new Error('Set WFM_DEMO_PASSWORD to the demo account password.')
 })
@@ -41,7 +45,7 @@ test('an admin adds a contract that holds a queue to its promise, and everybody 
   await form.getByLabel(queueName).check()
   await form.getByRole('button', { name: 'Add contract' }).click()
 
-  const row = page.getByRole('row').filter({ hasText: customer })
+  const row = contractCard(page, customer)
   await expect(row).toContainText('91% in 30 s')
   await expect(row).toContainText(queueName)
   // No calls in the last 28 days (the made-up queue's history is years old): a missing figure.
@@ -60,7 +64,7 @@ test('an admin adds a contract that holds a queue to its promise, and everybody 
   // A planner reads it, and cannot change it.
   await signIn(page, 'planner')
   await page.goto('/contracts')
-  await expect(page.getByRole('row').filter({ hasText: customer })).toBeVisible()
+  await expect(contractCard(page, customer)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add contract' })).toHaveCount(0)
   const csrf = (await page.context().cookies()).find((c) => c.name === 'csrftoken')?.value ?? ''
   const refused = await page.request.post('/api/v1/contracts/customers', {

@@ -37,7 +37,7 @@ async function addEmployee(page: Page, empNo: string, name: string, queue: strin
   await form.getByLabel('Name', { exact: true }).fill(name)
   await form.getByLabel(queue).check()
   await form.getByRole('button', { name: 'Add employee' }).click()
-  await expect(page.getByRole('table', { name: 'Employees' }).getByText(name)).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Employees' }).getByText(name)).toBeVisible()
 }
 
 async function csrf(page: Page): Promise<string> {
@@ -105,13 +105,16 @@ test('shifts, people and a roster change the planner heatmap, and publishing loc
       await addEmployee(page, p.empNo, p.name, queue)
     }
     // Hours nobody entered are shown as a default, not as a contract figure.
-    const row = page.getByRole('row', { name: new RegExp(people[0]!.name) })
+    const row = page
+      .getByRole('list', { name: 'Employees' })
+      .getByRole('listitem')
+      .filter({ hasText: people[0]!.name })
     await expect(row.getByText('Default')).toBeVisible()
   })
 
   await test.step('with nobody rostered the gap is the whole requirement', async () => {
     await page.getByRole('link', { name: 'Roster' }).click()
-    await page.getByLabel('Queue').selectOption({ label: queue })
+    await page.getByLabel('Queue', { exact: true }).selectOption({ label: queue })
     await page.getByRole('button', { name: 'Next week' }).click()
     await page.getByRole('link', { name: 'Planner' }).click()
     await expect(cell(20)).toHaveText('−3')
@@ -180,7 +183,7 @@ test('shifts, people and a roster change the planner heatmap, and publishing loc
   await test.step('a lead reads the roster and the plan but cannot change either', async () => {
     await signIn(page, 'lead')
     await page.getByRole('link', { name: 'Roster' }).click()
-    await page.getByLabel('Queue').selectOption({ label: queue })
+    await page.getByLabel('Queue', { exact: true }).selectOption({ label: queue })
     await page.getByRole('button', { name: 'Next week' }).click()
     await expect(page.getByLabel(new RegExp(`Shift for ${people[0]!.name} on Mon`))).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0)
