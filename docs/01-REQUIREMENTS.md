@@ -365,7 +365,7 @@ Items not covered by the source files or earlier drafts. Each has a home (phase 
 | G9 | **Environments** not defined | dev (Compose), CI (ephemeral), UAT, prod; same image promoted; config by environment variables | Phase 0 |
 | G10 | **Performance/load testing** | Locust (MIT) scenario for 350 agents + 20 planners against UAT before go-live; NFR-02 targets as pass criteria | Phase 5 |
 | G11 | **Security testing** | Dependency audit, gitleaks, bandit in CI; OWASP ZAP baseline nightly; external pen test before go-live (Gijima IT Security) | Phase 0 / pre-go-live |
-| G12 | **Licence compliance** of dependencies (open-source-only rule) | Automated licence allow-list check in CI (standards §7) | Phase 0 |
+| G12 | **Licence compliance** of dependencies (open-source-only rule) | Automated licence allow-list check (standards §7): `just licences`, part of `just verify-full`; exceptions need an ADR (built 5 Dec 2026) | Phase 0 |
 | G13 | **Browser support** not stated | Latest 2 versions of Chrome, Edge, Firefox; Safari on iOS for the agent portal | Phase 0 |
 | G14 | **Locale and formats** | en-ZA: dates `17 Aug 2026`, 24-hour time, rands `R 1 234,56`? — confirm decimal separator with Gijima (SA government uses comma; most business software uses point) | Phase 0 |
 | G15 | **Data migration / cut-over** from current spreadsheets | Roster seed import (DAT-07) + parallel-run checklist (proposal §1.8) | Phase 6 |

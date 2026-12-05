@@ -13,5 +13,5 @@ Urbanist is under the **SIL Open Font Licence 1.1**. It is a font licence, not a
 
 ## Consequences
 - About 60 KB of font data is added to the web bundle; browsers cache it.
-- If the licence check is added to CI later, it must allow `OFL-1.1` for fonts only.
+- The licence check (`just licences`, `scripts/check_licences.py`) allows `OFL-1.1` for this font package only.
 - Changing the font later means changing one token (`--font-sans`) and removing the package.
