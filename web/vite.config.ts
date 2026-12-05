@@ -16,6 +16,11 @@ export default defineConfig(({ mode }) => {
   // collector is the Aspire dashboard, which wants its API key as a header.
   const otlpTarget = env.OTLP_HTTP_URL
   const otlpKey = /(?:^|,)x-otlp-api-key=([^,]+)/.exec(env.OTEL_EXPORTER_OTLP_HEADERS ?? '')?.[1]
+  // With the optional Grafana stack (ADR 0004) a copy also goes to its OpenTelemetry Collector,
+  // like the API's and worker's spans, so browser traces reach Jaeger too. The collector scrubs
+  // identity attributes again before storing. A failed copy is dropped: it must never break the
+  // dashboard's copy or the page.
+  const otlpMirror = env.OTLP_MIRROR_URL
 
   return {
     plugins: [vue(), tailwindcss()],
@@ -32,6 +37,21 @@ export default defineConfig(({ mode }) => {
                 target: otlpTarget,
                 rewrite: (path: string) => path.replace(/^\/otlp/, ''),
                 headers: otlpKey ? { 'x-otlp-api-key': otlpKey } : {},
+                configure: (proxy) => {
+                  if (!otlpMirror) return
+                  proxy.on('proxyReq', (_proxyReq, req) => {
+                    const chunks: Buffer[] = []
+                    req.on('data', (chunk: Buffer) => chunks.push(chunk))
+                    req.on('end', () => {
+                      const path = (req.url ?? '').replace(/^\/otlp/, '')
+                      fetch(`${otlpMirror}${path}`, {
+                        method: 'POST',
+                        headers: { 'content-type': req.headers['content-type'] ?? '' },
+                        body: Buffer.concat(chunks),
+                      }).catch(() => undefined)
+                    })
+                  })
+                },
               },
             }
           : {}),

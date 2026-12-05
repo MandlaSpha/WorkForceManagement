@@ -238,7 +238,7 @@ builder.AddPythonExecutable("beat", apiDir, "celery")
 var otlpHttp = builder.Configuration["ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL"]
     ?? "http://localhost:19889";
 
-builder.AddViteApp("web", webDir)
+var web = builder.AddViteApp("web", webDir)
     .WithPnpm()
     .WithEnvironment("API_URL", api.GetEndpoint("http"))
     .WithEnvironment("OTLP_HTTP_URL", otlpHttp)
@@ -246,5 +246,7 @@ builder.AddViteApp("web", webDir)
     .WithEnvironment("VITE_DEMO_LOGINS", "1")
     .WithEnvironment("VITE_DEMO_PASSWORD", demoPassword)
     .WaitFor(api);
+// With Grafana on, the dev server also copies browser spans to its collector (ADR 0004).
+if (otlpMirror is not null) web.WithEnvironment("OTLP_MIRROR_URL", otlpMirror);
 
 builder.Build().Run();
