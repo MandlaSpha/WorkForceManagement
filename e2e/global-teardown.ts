@@ -9,9 +9,17 @@ import { fileURLToPath } from 'node:url'
 export default function globalTeardown(): void {
   if (process.env.E2E_PURGE === '0') return
   try {
+    // Through uv, like every other Python command here: a bare `python` may be missing or, on
+    // Windows, only the Microsoft Store alias, and then nothing was purged.
     const out = execFileSync(
-      'python',
-      ['-I', fileURLToPath(new URL('../infra/dev/purge_e2e.py', import.meta.url))],
+      'uv',
+      [
+        'run',
+        '--no-project',
+        'python',
+        '-I',
+        fileURLToPath(new URL('../infra/dev/purge_e2e.py', import.meta.url)),
+      ],
       {
         encoding: 'utf8',
         timeout: 200_000,
