@@ -83,12 +83,13 @@ def list_availability(
     "/availability",
     auth=SELF,
     response={201: AvailabilityOut},
-    summary="Declare a weekly window you cannot work, or would rather work",
+    summary="Declare a window you cannot work, or would rather work: weekly, or on one date",
 )
 def add_availability(request: HttpRequest, body: AvailabilityIn) -> Status[AvailabilityOut]:
     window = services.add_window(
         user=current_user(request),
         weekday=body.weekday,
+        on_date=body.onDate,
         start=body.startTime,
         end=body.endTime,
         kind=body.kind,
@@ -160,6 +161,7 @@ def _out(w: Availability) -> AvailabilityOut:
         employeeId=w.employee_id,
         employee=w.employee.name,
         weekday=w.weekday,
+        onDate=w.on_date,
         startTime=w.start_time,
         endTime=w.end_time,
         kind=w.kind,

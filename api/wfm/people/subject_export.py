@@ -69,6 +69,7 @@ def build(admin: User, employee_id: int) -> tuple[dict[str, Any], int]:
     availability = [
         {
             "weekday": a.weekday,
+            "date": a.on_date.isoformat() if a.on_date else None,
             "from": a.start_time.isoformat(),
             "to": a.end_time.isoformat(),
             "kind": a.kind,

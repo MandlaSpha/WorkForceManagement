@@ -1141,7 +1141,7 @@ export interface paths {
         /** Declared availability: your own, or anyone's for leads, planners and admins */
         get: operations["wfm_people_ess_api_list_availability"];
         put?: never;
-        /** Declare a weekly window you cannot work, or would rather work */
+        /** Declare a window you cannot work, or would rather work: weekly, or on one date */
         post: operations["wfm_people_ess_api_add_availability"];
         delete?: never;
         options?: never;
@@ -3175,13 +3175,15 @@ export interface components {
             endTime: string;
             /** Kind */
             kind: string;
+            /** Ondate */
+            onDate?: string | null;
             /**
              * Starttime
              * Format: time
              */
             startTime: string;
             /** Weekday */
-            weekday: number;
+            weekday?: number | null;
         };
         /** AvailabilityOut */
         AvailabilityOut: {
@@ -3198,6 +3200,8 @@ export interface components {
             id: number;
             /** Kind */
             kind: string;
+            /** Ondate */
+            onDate: string | null;
             /**
              * Starttime
              * Format: time

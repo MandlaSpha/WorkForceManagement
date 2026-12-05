@@ -1157,18 +1157,36 @@
             "title": "Kind",
             "type": "string"
           },
+          "onDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ondate"
+          },
           "startTime": {
             "format": "time",
             "title": "Starttime",
             "type": "string"
           },
           "weekday": {
-            "title": "Weekday",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday"
           }
         },
         "required": [
-          "weekday",
           "startTime",
           "endTime",
           "kind"
@@ -1199,6 +1217,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "onDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ondate"
+          },
           "startTime": {
             "format": "time",
             "title": "Starttime",
@@ -1214,6 +1244,7 @@
           "employeeId",
           "employee",
           "weekday",
+          "onDate",
           "startTime",
           "endTime",
           "kind"
@@ -14662,7 +14693,7 @@
             "RoleSessionAuth": []
           }
         ],
-        "summary": "Declare a weekly window you cannot work, or would rather work",
+        "summary": "Declare a window you cannot work, or would rather work: weekly, or on one date",
         "tags": [
           "people",
           "people"

@@ -61,3 +61,23 @@ def test_a_shift_that_starts_exactly_when_a_window_starts_is_blocked() -> None:
     # Failure caught: treating the first half-hour of a window as free lets a shift start inside it.
     off = [window_of(0, time(12, 0), time(13, 0))]
     assert touches(off, MON, time(12, 0), time(14, 0))
+
+
+def test_a_dated_window_applies_on_its_day_only() -> None:
+    from datetime import date as d
+    from datetime import time as t
+
+    from wfm_engine.availability import overlap, touches, window_of
+
+    friday = d(2026, 12, 18)
+    once = window_of(friday.weekday(), t(8, 0), t(12, 0), on=friday)
+    assert touches([once], friday, t(9, 0), t(17, 0))
+    assert not touches([once], d(2026, 12, 25), t(9, 0), t(17, 0))  # the next Friday is free
+    # A night shift from Thursday reaches into the dated Friday morning.
+    assert touches([once], d(2026, 12, 17), t(22, 0), t(9, 0))
+    weekly = window_of(friday.weekday(), t(10, 0), t(11, 0))
+    assert overlap(once, weekly)
+    other_day = window_of(4, t(8, 0), t(12, 0), on=d(2026, 12, 25))
+    assert not overlap(once, other_day)
+    with pytest.raises(ValueError, match="weekday"):
+        window_of(0, t(8, 0), t(12, 0), on=friday)

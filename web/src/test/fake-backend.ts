@@ -1807,7 +1807,10 @@ export const handlers = [
       id: 100 + backend.availability.length,
       employeeId: 10,
       employee: 'Alex Agent',
-      weekday: Number(sent.weekday),
+      weekday: sent.onDate
+        ? (new Date(`${String(sent.onDate)}T12:00:00Z`).getUTCDay() + 6) % 7
+        : Number(sent.weekday),
+      onDate: sent.onDate ? String(sent.onDate) : null,
       startTime: `${String(sent.startTime)}:00`,
       endTime: `${String(sent.endTime)}:00`,
       kind: String(sent.kind),

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 
 from wfm.accounts.models import User
 from wfm.scheduling.models import Employee, RosterStatus, ShiftAssignment
@@ -14,7 +15,13 @@ from .models import OPEN_SWAP_STATUSES, Availability, LeaveRequest, LeaveStatus,
 
 
 def windows(user: User, employee: Employee) -> QuerySet[Availability]:
-    return Availability.objects.for_user(user).filter(employee=employee).select_related("employee")
+    """Weekly windows, and dated ones from today on (a date that has passed no longer matters)."""
+    return (
+        Availability.objects.for_user(user)
+        .filter(employee=employee)
+        .exclude(on_date__lt=timezone.localdate())
+        .select_related("employee")
+    )
 
 
 @dataclass(frozen=True, slots=True)

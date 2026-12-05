@@ -247,13 +247,15 @@ class AvailabilityQuerySet(ScopedQuerySet):
 
 
 class Availability(models.Model):
-    """A weekly window in which a person declares they cannot work, or would rather. Nothing
-    declared means nothing is known: it is not the same as available (SCH-08)."""
+    """A window in which a person declares they cannot work, or would rather: weekly, or on one
+    date (`on_date`). Nothing declared means nothing is known: it is not the same as available
+    (SCH-08)."""
 
     employee = models.ForeignKey(
         "scheduling.Employee", on_delete=models.CASCADE, related_name="availability"
     )
-    weekday = models.PositiveSmallIntegerField()  # Monday is 0
+    weekday = models.PositiveSmallIntegerField()  # Monday is 0 (the date's weekday when dated)
+    on_date = models.DateField(null=True, blank=True)  # one day only; empty repeats weekly
     start_time = models.TimeField()
     end_time = models.TimeField()  # 00:00 means the end of the day
     kind = models.CharField(max_length=12, choices=AvailabilityKind.choices)
