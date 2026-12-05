@@ -2357,6 +2357,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This deployment's product name, logo and colours
+         * @description Public on purpose: the login page shows the logo before anyone signs in. Nothing here is
+         *     secret or personal (BRAND-02).
+         */
+        get: operations["wfm_core_api_branding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/ping-worker": {
         parameters: {
             query?: never;
@@ -3355,6 +3376,23 @@ export interface components {
              * Format: time
              */
             startTime: string;
+        };
+        /** BrandingOut */
+        BrandingOut: {
+            /** Customername */
+            customerName: string;
+            dark?: components["schemas"]["PaletteOut"] | null;
+            /** Footer */
+            footer?: string | null;
+            light?: components["schemas"]["PaletteOut"] | null;
+            /** Logobadge */
+            logoBadge?: string | null;
+            /** Logourl */
+            logoUrl?: string | null;
+            /** Productname */
+            productName: string;
+            /** Tagline */
+            tagline?: string | null;
         };
         /** BudgetIn */
         BudgetIn: {
@@ -4960,6 +4998,13 @@ export interface components {
              * @default 50
              */
             pageSize: number;
+        };
+        /** PaletteOut */
+        PaletteOut: {
+            /** Brand */
+            brand: string;
+            /** Brandsoft */
+            brandSoft: string;
         };
         /** PasswordIn */
         PasswordIn: {
@@ -10486,6 +10531,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RequirementOut"][];
+                };
+            };
+        };
+    };
+    wfm_core_api_branding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingOut"];
                 };
             };
         };

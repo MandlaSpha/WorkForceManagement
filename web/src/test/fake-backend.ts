@@ -103,6 +103,29 @@ export const LOCAL_PROVIDER: FakeProvider = {
   restricted: false,
 }
 
+export interface FakeBranding {
+  productName: string
+  customerName: string
+  logoUrl: string | null
+  logoBadge: string | null
+  tagline: string | null
+  footer: string | null
+  light: { brand: string; brandSoft: string } | null
+  dark: { brand: string; brandSoft: string } | null
+}
+
+/** What the real API answers when a deployment names no branding. */
+export const NEUTRAL_FAKE_BRANDING: FakeBranding = {
+  productName: 'Workforce Management',
+  customerName: '',
+  logoUrl: null,
+  logoBadge: null,
+  tagline: null,
+  footer: null,
+  light: null,
+  dark: null,
+}
+
 /** Every sellable feature, as the real API lists them when nothing is switched off. */
 export const ALL_FEATURES = [
   'telephony',
@@ -123,6 +146,8 @@ export const backend = {
   features: [...ALL_FEATURES] as string[],
   signedIn: null as FakeUser | null,
   providers: [LOCAL_PROVIDER] as FakeProvider[],
+  /** What GET /system/branding answers; null makes it fail (the app must fall back). */
+  branding: { ...NEUTRAL_FAKE_BRANDING } as FakeBranding | null,
   /** The provider named in the last login request. */
   lastProvider: null as string | null,
   requests: [] as Array<{ method: string; path: string; csrf: string | null }>,
@@ -325,6 +350,7 @@ export const backend = {
     this.features = [...ALL_FEATURES]
     this.requests = []
     this.providers = [LOCAL_PROVIDER]
+    this.branding = { ...NEUTRAL_FAKE_BRANDING }
     this.lastProvider = null
     this.months = []
     this.kpisByMonth = {}
@@ -493,6 +519,12 @@ export const handlers = [
   }),
 
   http.get('*/api/v1/auth/providers', () => HttpResponse.json(backend.providers)),
+
+  http.get('*/api/v1/system/branding', () =>
+    backend.branding
+      ? HttpResponse.json(backend.branding)
+      : problem(500, 'server.error', 'Something went wrong'),
+  ),
 
   http.post('*/api/v1/auth/login', async ({ request }) => {
     const csrf = request.headers.get('X-CSRFToken')

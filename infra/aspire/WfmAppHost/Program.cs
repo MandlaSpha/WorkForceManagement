@@ -192,6 +192,16 @@ var api = builder.AddPythonApp("api", apiDir, "manage.py")
     .WithEnvironment("WFM_BROKER_URL", valkey.Resource.UriExpression)
     .WithEnvironment("WFM_IDENTITY_PROVIDERS", identityProviders)
     .WithEnvironment("LDAP_BIND_PASSWORD", ldapAdminPassword)
+    // Gijima's white-label branding (BRAND-01..05). Other deployments set their own in .env;
+    // with none set the app shows the neutral "Workforce Management" look.
+    .WithEnvironment("WFM_BRAND_PRODUCT_NAME", "Gijima WFM")
+    .WithEnvironment("WFM_BRAND_CUSTOMER_NAME", "Gijima")
+    .WithEnvironment("WFM_BRAND_LOGO_URL", "/gijima-logo.png")
+    .WithEnvironment("WFM_BRAND_LOGO_BADGE", "#000000")
+    .WithEnvironment("WFM_BRAND_TAGLINE", "Technology people")
+    .WithEnvironment("WFM_BRAND_FOOTER", "A proudly South African company focused on customer service.")
+    .WithEnvironment("WFM_BRAND_COLOR", "#2a4fd0")
+    .WithEnvironment("WFM_BRAND_COLOR_DARK", "#7b95ff")
     .WaitForCompletion(seed)
     .WaitForCompletion(seedDirectory)
     .WaitFor(valkey);

@@ -1678,6 +1678,88 @@
         "title": "BoardOut",
         "type": "object"
       },
+      "BrandingOut": {
+        "properties": {
+          "customerName": {
+            "title": "Customername",
+            "type": "string"
+          },
+          "dark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaletteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "footer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer"
+          },
+          "light": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaletteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "logoBadge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logobadge"
+          },
+          "logoUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logourl"
+          },
+          "productName": {
+            "title": "Productname",
+            "type": "string"
+          },
+          "tagline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tagline"
+          }
+        },
+        "required": [
+          "productName",
+          "customerName"
+        ],
+        "title": "BrandingOut",
+        "type": "object"
+      },
       "BudgetIn": {
         "properties": {
           "amount": {
@@ -6050,6 +6132,24 @@
           }
         },
         "title": "PageIn",
+        "type": "object"
+      },
+      "PaletteOut": {
+        "properties": {
+          "brand": {
+            "title": "Brand",
+            "type": "string"
+          },
+          "brandSoft": {
+            "title": "Brandsoft",
+            "type": "string"
+          }
+        },
+        "required": [
+          "brand",
+          "brandSoft"
+        ],
+        "title": "PaletteOut",
         "type": "object"
       },
       "PasswordIn": {
@@ -11050,7 +11150,7 @@
   },
   "info": {
     "description": "",
-    "title": "Gijima WFM API",
+    "title": "WFM API",
     "version": "1.0.0"
   },
   "openapi": "3.1.0",
@@ -17885,6 +17985,29 @@
         "summary": "What each queue requires",
         "tags": [
           "skills"
+        ]
+      }
+    },
+    "/api/v1/system/branding": {
+      "get": {
+        "description": "Public on purpose: the login page shows the logo before anyone signs in. Nothing here is\nsecret or personal (BRAND-02).",
+        "operationId": "wfm_core_api_branding",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "This deployment's product name, logo and colours",
+        "tags": [
+          "system"
         ]
       }
     },

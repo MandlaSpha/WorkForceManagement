@@ -272,6 +272,17 @@ Modules are sold separately, so each one can be switched off for a customer that
 | FEAT-05 | Switching a feature off **never deletes its data**; switching it back on restores it | M |
 | FEAT-06 | A **signed licence file** (modules + expiry, verified by the application) so VMK can grant, renew and lapse modules without redeploying; the customer's Admin sees what is licensed, read-only | S |
 
+### 3.17a White-label branding (added 4 Dec 2026)
+The product is sold to more than one contact centre, so nothing customer-specific is built into the code. Each deployment names its own product name, logo and colours; with none set it shows a neutral "Workforce Management" look. Gijima's development stack sets Gijima's.
+
+| ID | Requirement | Pri |
+|---|---|---|
+| BRAND-01 | Deployment settings (`WFM_BRAND_*`) name the **product**, the **customer**, a **logo** (with an optional badge colour), a **tagline**, a **footer** line and **brand colours** for light and dark. The login page, the sidebar and the browser tab use them; the tagline and footer show only when set | M |
+| BRAND-02 | The branding is served by a **public** endpoint (the login page needs it before sign-in). It holds nothing secret or personal | M |
+| BRAND-03 | Brand colours must pass **WCAG AA (4.5:1)** for button text, on their own tint and on the page, in the theme they are for; light and dark are set together. A colour that fails **stops the application starting** (as FEAT-03) | M |
+| BRAND-04 | The logo is a **same-origin** path to a .png, .svg or .webp the web container serves; no other host, so the page never loads anything from outside the deployment. Text settings are one short line of plain text, never rendered as HTML | M |
+| BRAND-05 | If the branding cannot be read the app still works and shows the neutral look; the web app re-checks every value and only `#rrggbb` colours reach the page's styles | M |
+
 ### 3.18 Added after re-reading the source requirements document (17 Oct 2026)
 The Gijima general WFM list and the Customer Services list (source: "The Workforce Management_Requirements.docx") name areas the first plan left out or only touched. They are now requirements and are planned in Phase 8 (tech spec section 8).
 

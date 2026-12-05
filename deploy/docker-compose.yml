@@ -85,6 +85,9 @@ services:
     image: wfm-web:latest
     ports:
       - "${WEB_PORT:-8080}:8080"
+    # The customer's logo (WFM_BRAND_LOGO_URL=/brand/logo.svg): uncomment and put it in ./brand.
+    # volumes:
+    #   - ./brand:/usr/share/nginx/html/brand:ro
     depends_on:
       api: { condition: service_started }
     restart: unless-stopped

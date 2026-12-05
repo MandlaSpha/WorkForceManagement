@@ -3,9 +3,9 @@ import { ChevronRight, Search } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
+import { BrandMark, useBrandingStore } from '@/entities/deployment/branding'
 import { useSessionStore } from '@/entities/session'
 import type { NavGroup } from '@/shared/config'
-import BrandMark from '@/shared/ui/BrandMark.vue'
 import ExpandTransition from '@/shared/ui/ExpandTransition.vue'
 
 import { isActivePath } from '../model/active'
@@ -23,6 +23,7 @@ import { mainNav } from '../model/visible-nav'
 import SidebarFooter from './SidebarFooter.vue'
 
 const session = useSessionStore()
+const brand = useBrandingStore()
 const route = useRoute()
 // Admin screens live under Settings at the foot; the search palette still reaches them.
 const groups = computed(() => (session.user ? mainNav(session.user) : []))
@@ -78,7 +79,7 @@ const groupCount = (g: { items: { key: string }[] }): number =>
   <div class="sidebar-stagger flex h-full flex-col">
     <div class="px-5 pb-3 pt-5">
       <BrandMark />
-      <p class="mt-2.5 text-sm font-semibold text-on-side">Workforce Management</p>
+      <p class="mt-2.5 text-sm font-semibold text-on-side">{{ brand.branding.productName }}</p>
     </div>
 
     <div class="px-4 pb-2">

@@ -1,14 +1,27 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
-import { watch } from 'vue'
+import { watch, watchEffect } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
+import { pageTitle, useBrandingStore } from '@/entities/deployment/branding'
 import { useSessionStore } from '@/entities/session'
+
+import { screenTitle } from './router'
 
 const session = useSessionStore()
 const queryClient = useQueryClient()
 const route = useRoute()
 const router = useRouter()
+const brand = useBrandingStore()
+
+// The deployment's name, logo and colours (BRAND-01). main.ts already waited for them briefly so
+// the first paint is right; this is a no-op then, and loads them in tests.
+void brand.load()
+watchEffect(() => {
+  document.title = screenTitle.value
+    ? pageTitle(screenTitle.value, brand.branding)
+    : brand.branding.productName
+})
 
 // Cached answers belong to the person who asked for them. When the signed-in person (or their
 // role) changes, including sign-out and an expired session, drop everything, so the next person

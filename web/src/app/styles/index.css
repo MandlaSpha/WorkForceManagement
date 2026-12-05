@@ -16,14 +16,15 @@
   --brand: #2a4fd0;
   --brand-contrast: #ffffff;
   --brand-soft: #e1e8fb;
-  --brand-ink: #2546b8;
+  /* Derived from --brand so a deployment's colour (BRAND-03) moves them too: darker in light. */
+  --brand-ink: color-mix(in srgb, var(--brand) 88.5%, #000000);
   --danger: #b42318;
   --danger-soft: #fdecea;
   --warn: #8a5200;
   --warn-soft: #fff1cf;
   --ok: #0f6b52;
   --ok-soft: #dcf3ea;
-  --focus: #2a4fd0;
+  --focus: var(--brand);
   /* The dark navy sidebar keeps its own colours in both themes. */
   --side: #10182b;
   --side-top: #182440;
@@ -48,14 +49,15 @@
   --brand: #7b95ff;
   --brand-contrast: #0c1020;
   --brand-soft: #1d2748;
-  --brand-ink: #a9bbff;
+  /* Lighter than --brand in dark, which only raises its contrast on the dark surfaces. */
+  --brand-ink: color-mix(in srgb, var(--brand) 65%, #ffffff);
   --danger: #ff8a7d;
   --danger-soft: #3a1714;
   --warn: #f2c15c;
   --warn-soft: #3a2c0b;
   --ok: #6fd48a;
   --ok-soft: #12301b;
-  --focus: #9db2ff;
+  --focus: color-mix(in srgb, var(--brand) 74%, #ffffff);
   --side: #0d1424;
   --side-top: #141d33;
   --shadow-card: 0 1px 0 #ffffff08 inset, 0 16px 40px -26px #000000e6;
