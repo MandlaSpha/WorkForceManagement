@@ -404,7 +404,8 @@ def team_pending_leave(user: User, params: Mapping[str, Any]) -> ToolResult:
             "leave_type": r.leave_type.name,
             "start": _iso(r.start_date),
             "end": _iso(r.end_date),
-            "days": r.days,
+            # A whole number of days stays a whole number; half a day is 0.5.
+            "days": int(r.days) if r.days == int(r.days) else float(r.days),
         }
         for r in found
     ]
