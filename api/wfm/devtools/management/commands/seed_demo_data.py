@@ -15,6 +15,13 @@ What a presenter gets to talk about (see docs/08-WALKTHROUGH.md):
 - Leave in every state: approved and already applied to the roster, waiting with a visible effect
   on coverage, rejected, cancelled, and taken in the past.
 - A service desk with open, overdue and closed tickets in two pools.
+
+Reliable as a trial tenant: a first run is all or nothing (one transaction, so a failure leaves
+the database as it was and the command can simply be run again). Running it again on a database
+that already has the demo brings the demo up to today instead: call history up to yesterday,
+a forecast reaching the rostered weeks, rosters for this week and the next two, and this week and
+next published. It only adds, never deletes or edits what a presenter changed, and does nothing
+when the demo is already current. Leave, swaps and tickets are not topped up.
 """
 
 from __future__ import annotations
@@ -31,6 +38,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from wfm.accounts.models import User
@@ -41,7 +49,7 @@ from wfm.core.errors import ApiError
 from wfm.devtools.demo_history import SHAPES, build_history
 from wfm.forecasting import event_services
 from wfm.forecasting import services as forecast_services
-from wfm.forecasting.models import ForecastInterval, ForecastStatus
+from wfm.forecasting.models import ForecastInterval, ForecastStatus, ForecastVersion
 from wfm.people import availability_services, swap_services
 from wfm.people import services as leave_services
 from wfm.people.models import LeaveType
@@ -51,6 +59,8 @@ from wfm.scheduling.models import (
     ContractType,
     Employee,
     EmployeeSkill,
+    RosterStatus,
+    RosterWeek,
     ShiftAssignment,
     ShiftTemplate,
 )
@@ -154,12 +164,24 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         if not (settings.DEBUG or os.environ.get("WFM_ALLOW_DEMO_SEED") == "1"):
             raise CommandError("Demo seeding is disabled here (set WFM_ALLOW_DEMO_SEED=1).")
-        if Queue.objects.filter(name__in=[s.name for s in SHAPES]).exists():
-            raise CommandError("The demo data is already here. Use a fresh database.")
         cast = self._cast()
         today = timezone.localdate()
         zone = ZoneInfo(settings.TIME_ZONE)
+        if Queue.objects.filter(name__in=[s.name for s in SHAPES]).exists():
+            changed = self.roll_forward(cast, today, zone)
+            self.stdout.write(
+                self.style.SUCCESS("Demo data brought up to date.")
+                if changed
+                else "The demo data is already up to date."
+            )
+            return
+        # All or nothing: a refusal halfway must not leave a half-built demo that blocks a re-run.
+        # The audit insert holds its lock until this commits, which is fine for a seed.
+        with transaction.atomic():
+            self._seed(cast, today, zone)
+        self.stdout.write(self.style.SUCCESS("Demo data ready."))
 
+    def _seed(self, cast: Cast, today: date, zone: ZoneInfo) -> None:
         queues = self._queues_and_history(today, zone)
         self.stdout.write("History written.")
         self._shifts(cast)
@@ -194,7 +216,121 @@ class Command(BaseCommand):
             actor_type=ActorType.SYSTEM,
             reason="Invented demo data created",
         )
-        self.stdout.write(self.style.SUCCESS("Demo data ready."))
+
+    # --- bringing an existing demo up to today -------------------------------------------------
+
+    @transaction.atomic
+    def roll_forward(self, cast: Cast, today: date, zone: ZoneInfo) -> bool:
+        """Top the demo up to `today`. Returns whether anything was added."""
+        queues = {q.name: q for q in Queue.objects.filter(name__in=[s.name for s in SHAPES])}
+        missing = sorted({s.name for s in SHAPES} - set(queues))
+        if missing:
+            raise CommandError(
+                f"The demo is incomplete (no {', '.join(missing)}). Use a fresh database."
+            )
+        week0 = planning_monday(today)
+        rows = self._top_up_history(queues, today, zone)
+        forecasts = self._top_up_forecasts(cast, queues, week0)
+        weeks = self._top_up_rosters(cast, queues, week0, zone)
+        if not (rows or forecasts or weeks):
+            return False
+        self.stdout.write(
+            f"Added {rows} half-hours of history, {forecasts} forecasts, {weeks} roster weeks."
+        )
+        audit.record(  # last write of the transaction
+            actor=None,
+            action="system.seed_demo_data",
+            actor_type=ActorType.SYSTEM,
+            reason="Invented demo data brought up to date",
+        )
+        return True
+
+    def _top_up_history(self, queues: dict[str, Queue], today: date, zone: ZoneInfo) -> int:
+        """Call history for the days since the last one recorded, up to yesterday."""
+        added = 0
+        for shape in SHAPES:
+            queue = queues[shape.name]
+            last = IntervalActual.objects.filter(queue=queue).aggregate(at=Max("interval_start"))[
+                "at"
+            ]
+            last_day = last.astimezone(zone).date() if last else None
+            rows = [
+                r
+                for r in build_history(queue, shape, today, zone)
+                if last_day is None or r.interval_start.date() > last_day
+            ]
+            IntervalActual.objects.bulk_create(rows, batch_size=2000, ignore_conflicts=True)
+            added += len(rows)
+        return added
+
+    def _top_up_forecasts(self, cast: Cast, queues: dict[str, Queue], week0: date) -> int:
+        """A fresh published forecast for each queue whose live one stops short of the rostered
+        weeks (publishing it retires the old one)."""
+        needed_to = week0 + timedelta(days=ROSTERED_WEEKS * 7 - 1)
+        made = 0
+        for queue in queues.values():
+            live = ForecastVersion.objects.filter(
+                queue=queue, status=ForecastStatus.PUBLISHED
+            ).first()
+            if live is not None and live.date_from <= week0 and live.date_to >= needed_to:
+                continue
+            self._publish_forecast(cast, queue, week0)
+            made += 1
+        return made
+
+    def _top_up_rosters(
+        self, cast: Cast, queues: dict[str, Queue], week0: date, zone: ZoneInfo
+    ) -> int:
+        """Roster each of the three weeks that has no shifts yet for a queue, then publish this
+        week and next where they are drafts with shifts. Weeks with shifts are left as they are."""
+        shifts = {s.code: s for s in ShiftTemplate.objects.all()}
+        staff = self._existing_staff(queues)
+        built = 0
+        for queue_name, queue in queues.items():
+            need = self._need(queue, zone)
+            for week in range(ROSTERED_WEEKS):
+                start = week0 + timedelta(days=7 * week)
+                if ShiftAssignment.objects.filter(
+                    roster_week__queue=queue, roster_week__week_start=start
+                ).exists():
+                    continue
+                self._roster_week(cast, queue, staff[queue_name], start, week, shifts, need)
+                built += 1
+            for week in range(2):
+                draft = RosterWeek.objects.filter(
+                    queue=queue,
+                    week_start=week0 + timedelta(days=7 * week),
+                    status=RosterStatus.DRAFT,
+                ).first()
+                if draft is not None and draft.assignments.exists():
+                    roster_services.publish(
+                        user=cast.planner, queue_id=queue.pk, week_start=draft.week_start
+                    )
+                    built += 1
+        return built
+
+    def _existing_staff(self, queues: dict[str, Queue]) -> dict[str, list[Employee]]:
+        """Who works each queue, as the first run hired them: DEMO-001 onwards in HEADCOUNT
+        order, and the demo leads and agents on the Support queue."""
+        numbered = {
+            e.emp_no: e
+            for e in Employee.objects.filter(emp_no__regex=r"^DEMO-[0-9]{3}$").order_by("emp_no")
+        }
+        staff: dict[str, list[Employee]] = {}
+        number = 0
+        for queue_name, counts in HEADCOUNT.items():
+            staff[queue_name] = []
+            for _ in range(sum(counts)):
+                number += 1
+                person = numbered.get(f"DEMO-{number:03d}")
+                if person is not None:
+                    staff[queue_name].append(person)
+        staff["Service Desk"].extend(
+            Employee.objects.filter(user__isnull=False, emp_no__startswith="DEMO-")
+            .exclude(emp_no__regex=r"^DEMO-[0-9]{3}$")
+            .order_by("emp_no")
+        )
+        return staff
 
     # --- people who act ------------------------------------------------------------------------
 
@@ -329,14 +465,17 @@ class Command(BaseCommand):
         )
         week0 = planning_monday(today)  # whole weeks, from this Monday (the rosters need it)
         for queue in queues.values():
-            version = forecast_services.run_forecast(
-                user=cast.planner,
-                queue_id=queue.pk,
-                date_from=week0,
-                date_to=week0 + timedelta(days=FORECAST_DAYS - 1),
-                label="Demo forecast",
-            )
-            forecast_services.publish_forecast(user=cast.planner, version_id=version.id)
+            self._publish_forecast(cast, queue, week0)
+
+    def _publish_forecast(self, cast: Cast, queue: Queue, week0: date) -> None:
+        version = forecast_services.run_forecast(
+            user=cast.planner,
+            queue_id=queue.pk,
+            date_from=week0,
+            date_to=week0 + timedelta(days=FORECAST_DAYS - 1),
+            label="Demo forecast",
+        )
+        forecast_services.publish_forecast(user=cast.planner, version_id=version.id)
 
     # --- rosters -------------------------------------------------------------------------------
 
@@ -352,36 +491,41 @@ class Command(BaseCommand):
         week0 = planning_monday(today)
         for queue_name, queue in queues.items():
             need = self._need(queue, zone)
-            covered: dict[datetime, int] = {}
-            days_worked: dict[tuple[int, date], int] = {}
-            codes = SHIFTS_OF_QUEUE[queue_name]
-            for offset in range(ROSTERED_WEEKS * 7):
-                day = week0 + timedelta(days=offset)
-                week = offset // 7
-                scale = 1.0
-                if (week, day.weekday()) == SHORT_MONDAY[:2]:
-                    scale = SHORT_MONDAY[2]
-                if (week, day.weekday()) == LONG_THURSDAY[:2]:
-                    scale = LONG_THURSDAY[2]
-                self._roster_day(
-                    cast,
-                    queue,
-                    staff[queue_name],
-                    day,
-                    week0,
-                    shifts,
-                    codes,
-                    need,
-                    covered,
-                    days_worked,
-                    scale,
-                )
+            for week in range(ROSTERED_WEEKS):
+                start = week0 + timedelta(days=7 * week)
+                self._roster_week(cast, queue, staff[queue_name], start, week, shifts, need)
             for week in range(2):  # this week and next are final; the third stays a draft
                 roster_services.publish(
                     user=cast.planner,
                     queue_id=queue.pk,
                     week_start=week0 + timedelta(days=7 * week),
                 )
+
+    def _roster_week(
+        self,
+        cast: Cast,
+        queue: Queue,
+        people: Sequence[Employee],
+        start: date,
+        week: int,
+        shifts: dict[str, ShiftTemplate],
+        need: dict[datetime, int],
+    ) -> None:
+        """Roster one week of a queue. `week` counts from this week: next Monday is short on
+        purpose and next Thursday over-staffed (SHORT_MONDAY, LONG_THURSDAY)."""
+        covered: dict[datetime, int] = {}
+        days_worked: dict[tuple[int, date], int] = {}
+        codes = SHIFTS_OF_QUEUE[queue.name]
+        for offset in range(7):
+            day = start + timedelta(days=offset)
+            scale = 1.0
+            if (week, day.weekday()) == SHORT_MONDAY[:2]:
+                scale = SHORT_MONDAY[2]
+            if (week, day.weekday()) == LONG_THURSDAY[:2]:
+                scale = LONG_THURSDAY[2]
+            self._roster_day(
+                cast, queue, people, day, start, shifts, codes, need, covered, days_worked, scale
+            )
 
     def _need(self, queue: Queue, zone: ZoneInfo) -> dict[datetime, int]:
         live = ForecastInterval.objects.filter(

@@ -110,7 +110,7 @@ builder.AddPythonApp("purge-e2e-data", apiDir, "manage.py")
 
 // On demand (press Start in the dashboard): fill the database with an invented, believable
 // contact centre (history, staff, forecasts, rosters, leave, tickets) for demonstrations. It
-// refuses outside development and when the demo data is already there.
+// refuses outside development. Pressed again later, it brings the demo up to today (adds only).
 builder.AddPythonApp("seed-demo-data", apiDir, "manage.py")
     .WithUv()
     .WithArgs("seed_demo_data")
