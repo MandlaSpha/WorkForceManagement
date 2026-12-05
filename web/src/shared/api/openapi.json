@@ -6591,6 +6591,37 @@
         "title": "PoolIn",
         "type": "object"
       },
+      "PreferencesIn": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "PreferencesIn",
+        "type": "object"
+      },
+      "PreferencesOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          },
+          "emailAvailable": {
+            "title": "Emailavailable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email",
+          "emailAvailable"
+        ],
+        "title": "PreferencesOut",
+        "type": "object"
+      },
       "ProposalOut": {
         "properties": {
           "kept": {
@@ -13699,6 +13730,68 @@
           }
         ],
         "summary": "Your notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/preferences": {
+      "get": {
+        "operationId": "wfm_notifications_api_get_preferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RoleSessionAuth": []
+          }
+        ],
+        "summary": "Your notification settings",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "wfm_notifications_api_put_preferences",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RoleSessionAuth": []
+          }
+        ],
+        "summary": "Turn the email copy on or off",
         "tags": [
           "notifications"
         ]

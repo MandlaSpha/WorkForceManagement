@@ -83,6 +83,10 @@ class Action(models.TextChoices):
     REPORT_FAILED = "report.failed", "Report could not be sent"
     REPORT_STOPPED = "report.stopped", "Report schedule stopped"
     REPORT_DOMAINS_CHANGED = "report.domains_changed", "Report email domains changed"
+    NOTIFICATION_PREFERENCES_CHANGED = (
+        "notification.preferences_changed",
+        "Notification email turned on or off",
+    )
     HIRING_PLAN_CREATED = "hiring_plan.created", "Hiring plan created"
     HIRING_PLAN_CHANGED = "hiring_plan.changed", "Hiring plan changed"
     HIRING_PLAN_DELETED = "hiring_plan.deleted", "Hiring plan deleted"

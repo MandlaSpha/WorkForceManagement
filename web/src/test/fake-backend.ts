@@ -298,6 +298,8 @@ export const backend = {
   auditQueries: [] as string[],
   /** Notifications: the signed-in person's inbox. */
   inbox: { unread: 0, items: [] } as Inbox,
+  /** GET/PUT /notifications/preferences. */
+  notificationPreferences: { email: true, emailAvailable: false },
   /** Self-service: declared availability and the signed-in person's own schedule. */
   availability: [] as AvailabilityWindow[],
   mySchedule: null as MySchedule | null,
@@ -381,6 +383,7 @@ export const backend = {
     this.requestQueries = []
     this.decision = { shiftsCleared: 0, shiftsRestored: 0, shiftsNotRestored: 0 }
     this.inbox = { unread: 0, items: [] }
+    this.notificationPreferences = { email: true, emailAvailable: false }
     this.users = []
     this.auditEvents = []
     this.auditChain = null
@@ -1749,6 +1752,18 @@ export const handlers = [
   }),
 
   http.get('*/api/v1/notifications', () => HttpResponse.json(backend.inbox)),
+
+  http.get('*/api/v1/notifications/preferences', () =>
+    HttpResponse.json(backend.notificationPreferences),
+  ),
+
+  http.put('*/api/v1/notifications/preferences', async (info) => {
+    const response = await schedulingWrite(info, 'PUT')
+    if (!response.ok) return response
+    const body = backend.writes.at(-1)?.body as { email: boolean }
+    backend.notificationPreferences = { ...backend.notificationPreferences, email: body.email }
+    return HttpResponse.json(backend.notificationPreferences)
+  }),
 
   http.post('*/api/v1/notifications/read-all', async (info) => {
     const response = await schedulingWrite(info, 'POST')

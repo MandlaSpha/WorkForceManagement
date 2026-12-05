@@ -3,10 +3,11 @@ import { ArrowLeftRight, Bell, Calendar, Clock } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { useInbox } from '@/entities/notification'
+import { useInbox, useNotificationPreferences } from '@/entities/notification'
 import type { Notification } from '@/entities/notification'
 import { relativeTime } from '@/shared/lib/datetime'
 
+import { useEmailSetting } from '../model/useEmailSetting'
 import { useReadNotifications } from '../model/useReadNotifications'
 
 const router = useRouter()
@@ -14,6 +15,11 @@ const inbox = useInbox()
 const { readOne, readAll } = useReadNotifications()
 
 const open = ref(false)
+// Asked for only once the panel has been opened; shown only when this deployment emails and the
+// person has an address on file.
+const preferences = useNotificationPreferences(open)
+const emailSetting = useEmailSetting()
+const emailWanted = computed(() => preferences.data.value?.email ?? true)
 const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
 const list = ref<HTMLElement | null>(null)
@@ -166,6 +172,19 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside))
           </button>
         </li>
       </ul>
+      <label
+        v-if="preferences.data.value?.emailAvailable"
+        class="flex items-center gap-2 border-t border-line px-5 py-3 text-sm text-ink"
+      >
+        <input
+          type="checkbox"
+          class="size-4 accent-[var(--brand)]"
+          :checked="emailWanted"
+          :disabled="emailSetting.isPending.value"
+          @change="emailSetting.mutate(($event.target as HTMLInputElement).checked)"
+        />
+        Email me these too
+      </label>
     </section>
   </div>
 </template>

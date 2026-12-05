@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from django.conf import settings
 from django.http import HttpRequest
 from ninja import Router, Schema
 
-from wfm.accounts.models import Role
+from wfm.accounts.models import Role, User
 from wfm.core.features import CORE
 from wfm.core.permissions import RoleSessionAuth, current_user
 
@@ -38,6 +39,36 @@ def inbox(request: HttpRequest) -> InboxOut:
     return InboxOut(
         unread=selectors.unread_count(user),
         items=[_out(n) for n in selectors.inbox(user)],
+    )
+
+
+class PreferencesIn(Schema):
+    email: bool
+
+
+class PreferencesOut(Schema):
+    email: bool  # this person wants the email copy
+    emailAvailable: bool  # noqa: N815 - the deployment sends email and the person has an address
+
+
+@router.get("/preferences", auth=ANY, response=PreferencesOut, summary="Your notification settings")
+def get_preferences(request: HttpRequest) -> PreferencesOut:
+    return _preferences(current_user(request))
+
+
+@router.put(
+    "/preferences", auth=ANY, response=PreferencesOut, summary="Turn the email copy on or off"
+)
+def put_preferences(request: HttpRequest, body: PreferencesIn) -> PreferencesOut:
+    user = current_user(request)
+    services.set_email_wanted(user=user, email=body.email)
+    return _preferences(user)
+
+
+def _preferences(user: User) -> PreferencesOut:
+    return PreferencesOut(
+        email=services.email_wanted(user=user),
+        emailAvailable=bool(settings.WFM_NOTIFY_EMAIL and user.email),
     )
 
 

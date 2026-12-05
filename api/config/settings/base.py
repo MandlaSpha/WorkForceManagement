@@ -177,6 +177,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "wfm.reports.send_due",
         "schedule": crontab(minute="*/15"),
     },
+    # Old notifications are deleted (WFM_NOTIFY_KEEP_DAYS).
+    "notifications-delete-old": {
+        "task": "wfm.notifications.delete_old",
+        "schedule": crontab(hour=3, minute=45),
+    },
     # Finished background jobs are kept a week.
     "jobs-delete-old": {
         "task": "wfm.jobs.delete_old",
@@ -221,3 +226,10 @@ EMAIL_HOST_USER = os.environ.get("WFM_EMAIL_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("WFM_EMAIL_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("WFM_EMAIL_TLS", "") == "1"
 DEFAULT_FROM_EMAIL = os.environ.get("WFM_EMAIL_FROM", "wfm@localhost")
+
+# Notifications by email too (gap G8): off unless set. Each person can still turn it off.
+WFM_NOTIFY_EMAIL = env_bool("WFM_NOTIFY_EMAIL")
+# The address people open the app at (with the scheme), for links in emails; none: no link.
+WFM_PUBLIC_URL = os.environ.get("WFM_PUBLIC_URL", "")
+# Notifications are reminders, not records: they are deleted after this many days.
+WFM_NOTIFY_KEEP_DAYS = int(os.environ.get("WFM_NOTIFY_KEEP_DAYS", "180"))

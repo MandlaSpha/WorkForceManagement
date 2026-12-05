@@ -361,7 +361,7 @@ Items not covered by the source files or earlier drafts. Each has a home (phase 
 | G5 | **SA public holidays** and BCEA thresholds have no data source | Reference-data table seeded per year (admin-editable); BCEA limits as configuration, not code | Phase 2 |
 | G6 | **Employee master import format** undefined | Publish a CSV/xlsx template and validation rules before asking Gijima for the extract | Phase 1 |
 | G7 | **Session security** details: idle timeout, concurrent sessions, lockout | 30-min idle timeout (configurable), lockout after 5 failed logins, audited (AUD-07) | Phase 0 |
-| G8 | **Notifications** only listed, not designed (events, channels, preferences, templates) | Notification catalogue + in-app inbox + email; user can mute non-critical types | Phase 3 |
+| G8 | **Notifications** only listed, not designed (events, channels, preferences, templates) | Notification catalogue + in-app inbox + email; user can mute non-critical types. Built: in-app inbox, email copy (`WFM_NOTIFY_EMAIL`) that each person can turn off, retention clean-up; muting by kind is not built (tech spec 4.3m) | Phase 3 |
 | G9 | **Environments** not defined | dev (Compose), CI (ephemeral), UAT, prod; same image promoted; config by environment variables | Phase 0 |
 | G10 | **Performance/load testing** | Locust (MIT) scenario for 350 agents + 20 planners against UAT before go-live; NFR-02 targets as pass criteria | Phase 5 |
 | G11 | **Security testing** | Dependency audit, gitleaks, bandit in CI; OWASP ZAP baseline nightly; external pen test before go-live (Gijima IT Security) | Phase 0 / pre-go-live |
