@@ -55,7 +55,7 @@ class PendingLine:
     leave_type: str
     start_date: date
     end_date: date
-    days: int
+    days: Decimal  # 0.5 for half a day
 
 
 @dataclass(frozen=True, slots=True)

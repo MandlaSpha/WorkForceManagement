@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -243,6 +244,24 @@ class TestCard:
             2.0,
             13.0,
         )
+
+    def test_half_a_day_waiting_shows_as_half_a_day(self, world: World) -> None:
+        # Failure caught: the whole Team screen failing (500) once anyone asked for half a day.
+        LeaveRequest.objects.create(
+            employee=world.ann,
+            leave_type=world.annual,
+            start_date=MON + timedelta(days=14),
+            end_date=MON + timedelta(days=14),
+            days=Decimal("0.5"),
+            half="am",
+            days_by_year={"2026": "0.5"},
+            status=LeaveStatus.PENDING,
+            requested_by=User.objects.get(username="u-agent"),
+        )
+        for role in (Role.LEAD, Role.PLANNER, Role.ADMIN):
+            card = self.card(role)
+            assert card["pendingRequests"][0]["days"] == 0.5
+            assert card["leaveBalances"][0]["pendingDays"] == 0.5
 
     def test_a_swap_with_the_other_team_names_nobody(self, world: World) -> None:
         # Failure caught: a colleague's name or id beside a swap, and the other team's person

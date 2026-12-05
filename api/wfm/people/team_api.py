@@ -96,7 +96,7 @@ def team_overview(
                         leaveType=p.leave_type,
                         startDate=p.start_date,
                         endDate=p.end_date,
-                        days=p.days,
+                        days=float(p.days),
                     )
                     for p in c.pending
                 ],

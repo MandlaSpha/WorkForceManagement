@@ -34,7 +34,7 @@ class TeamPendingLeaveOut(Schema):
     leaveType: str  # noqa: N815
     startDate: date  # noqa: N815
     endDate: date  # noqa: N815
-    days: int
+    days: float  # 0.5 for half a day
 
 
 class TeamPersonOut(Schema):
