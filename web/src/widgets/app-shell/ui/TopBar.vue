@@ -6,6 +6,7 @@ import { NotificationBell } from '@/features/account/notifications'
 import { ThemeToggle } from '@/features/toggle-theme'
 import { useSessionStore } from '@/entities/session'
 
+import AccountMenu from './AccountMenu.vue'
 import BreadcrumbTrail from './BreadcrumbTrail.vue'
 
 defineProps<{ menuOpen: boolean }>()
@@ -37,6 +38,8 @@ const session = useSessionStore()
     >
       <NotificationBell />
       <ThemeToggle />
+      <!-- The person chose to have their account card here (Appearance). -->
+      <AccountMenu v-if="session.user?.display.accountPosition === 'header'" placement="header" />
     </div>
   </header>
 </template>

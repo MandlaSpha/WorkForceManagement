@@ -60,6 +60,7 @@ def test_login_succeeds_and_is_audited_with_who_and_role() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body.pop("features") == [f.value for f in REGISTRY]  # everything is on by default
+    assert body.pop("display") == {"accountPosition": "sidebar", "theme": "company"}
     assert body == {
         "username": "pat",
         "displayName": "pat",

@@ -67,7 +67,7 @@ const open = computed(
     </div>
 
     <CoverageCard v-if="showCoverage" />
-    <AccountMenu />
+    <AccountMenu v-if="session.user?.display.accountPosition !== 'header'" />
   </div>
 </template>
 

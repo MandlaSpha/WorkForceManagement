@@ -623,6 +623,8 @@ Rules: dedupe on Call ID; reject a batch whose file hash or (min,max) date range
 
 Observed queues: TotalSA, Platinumhealth, Gijima, PPECB, NightShiftTotalSA, NightShiftGijima, GHSA-Service-Desk (outbound only). 28–30 distinct agents per month, ~37 people overall.
 
+- **Each person's appearance (built 5 Dec 2026).** Account menu > Appearance: where the account card sits (foot of the sidebar, or top right beside the notifications) and a colour theme: `company` (the deployment's colours above) or a fixed palette (ocean, forest, plum, sky, graphite), each defined for light and dark in `app/styles/index.css` and checked for contrast; a theme recolours the brand and the sidebar, never the red, amber and green meanings. Saved on the account (`DisplayPreference`, `PUT /api/v1/auth/display`, every role, own settings only, audited as `display.preferences_changed`), returned in `GET /auth/me` so the shell starts right; the sign-in page keeps the company colours.
+
 ### 5.1 Findings from the real reports, and how the importer treats them (Phase 1, built)
 
 - **June is May again.** The June file has the same 5,971 call IDs as May, all dated 1-31 May, but different file bytes, so a file-hash check alone would not catch it. The importer also refuses a file whose first/last call time and row count match an earlier import (`import.duplicate_period`), and the real-data test proves June is refused after May. Real June data is still needed.

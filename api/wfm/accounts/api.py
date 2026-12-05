@@ -8,9 +8,9 @@ from ninja import Router
 from wfm.core.features import CORE
 from wfm.core.permissions import ANY_ROLE, RoleSessionAuth
 
-from . import services, user_services
+from . import display_services, services, user_services
 from .models import User
-from .schemas import MeOut, OwnPasswordIn, me_out
+from .schemas import DisplayIn, DisplayOut, MeOut, OwnPasswordIn, display_out, me_out
 
 router = Router(tags=["auth"])
 authenticated = RoleSessionAuth(*ANY_ROLE, feature=CORE)
@@ -35,6 +35,16 @@ def logout(request: HttpRequest) -> dict[str, bool]:
 def me(request: HttpRequest) -> MeOut:
     user: User = request.user  # type: ignore[assignment]
     return me_out(user)
+
+
+@router.put(
+    "/display", auth=authenticated, response=DisplayOut, summary="Change your own display settings"
+)
+def put_display(request: HttpRequest, body: DisplayIn) -> DisplayOut:
+    """Where your account card sits and your colour theme. Only ever your own."""
+    user: User = request.user  # type: ignore[assignment]
+    display_services.set_display(user=user, account_position=body.accountPosition, theme=body.theme)
+    return display_out(user)
 
 
 @router.post("/change-password", auth=authenticated, summary="Change your own password")

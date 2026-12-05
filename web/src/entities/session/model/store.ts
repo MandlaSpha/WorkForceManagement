@@ -7,6 +7,22 @@ import { setTelemetryRole } from '@/shared/telemetry'
 
 import { isRole, type Role } from './access'
 
+/** Where the account card sits, and the colour theme: each person's own choice. */
+export interface DisplaySettings {
+  accountPosition: 'sidebar' | 'header'
+  theme: ThemeKey
+}
+
+export const THEMES = ['company', 'ocean', 'forest', 'plum', 'sky', 'graphite'] as const
+export type ThemeKey = (typeof THEMES)[number]
+export const DEFAULT_DISPLAY: DisplaySettings = { accountPosition: 'sidebar', theme: 'company' }
+
+function toDisplay(raw?: { accountPosition?: string; theme?: string } | null): DisplaySettings {
+  const position = raw?.accountPosition === 'header' ? 'header' : 'sidebar'
+  const theme = THEMES.find((t) => t === raw?.theme) ?? 'company'
+  return { accountPosition: position, theme }
+}
+
 export interface SessionUser {
   username: string
   displayName: string
@@ -15,6 +31,7 @@ export interface SessionUser {
   features: ReadonlyArray<FeatureKey>
   /** An admin gave this account a temporary password; the person must choose their own. */
   mustChangePassword: boolean
+  display: DisplaySettings
 }
 
 type Status = 'unknown' | 'anonymous' | 'authenticated'
@@ -25,6 +42,7 @@ function toUser(data: {
   role: string
   features: ReadonlyArray<FeatureKey>
   mustChangePassword?: boolean
+  display?: { accountPosition?: string; theme?: string } | null
 }): SessionUser {
   // A role the UI does not know is a front-end/back-end mismatch: refuse rather than guess.
   if (!isRole(data.role)) throw new Error(`Unknown role from API: ${data.role}`)
@@ -34,6 +52,7 @@ function toUser(data: {
     role: data.role,
     features: data.features,
     mustChangePassword: data.mustChangePassword ?? false,
+    display: toDisplay(data.display),
   }
 }
 
@@ -54,6 +73,11 @@ export const useSessionStore = defineStore('session', () => {
 
   // Any 401 on a normal call means the session is gone.
   setUnauthorisedHandler(expire)
+
+  /** After saving them: the shell moves the card and recolours at once. */
+  function setDisplay(display: DisplaySettings): void {
+    if (user.value) user.value = { ...user.value, display: toDisplay(display) }
+  }
 
   async function load(): Promise<void> {
     try {
@@ -106,5 +130,5 @@ export const useSessionStore = defineStore('session', () => {
     if (user.value) user.value = { ...user.value, mustChangePassword: false }
   }
 
-  return { user, status, expired, load, signIn, signOut, passwordChanged }
+  return { user, status, expired, load, signIn, signOut, passwordChanged, setDisplay }
 })

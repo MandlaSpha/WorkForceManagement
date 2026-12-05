@@ -2,6 +2,9 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 
+import { useSessionStore } from '@/entities/session'
+import { applyTheme } from '@/features/account/appearance'
+
 import CommandPalette from './CommandPalette.vue'
 import SidebarNav from './SidebarNav.vue'
 import TopBar from './TopBar.vue'
@@ -23,6 +26,15 @@ function onKey(event: KeyboardEvent): void {
 }
 onMounted(() => document.addEventListener('keydown', onKey))
 onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+
+// The signed-in person's colour theme (Appearance); the sign-in page keeps the company colours.
+const session = useSessionStore()
+watch(
+  () => session.user?.display.theme ?? null,
+  (theme) => applyTheme(theme),
+  { immediate: true },
+)
+onBeforeUnmount(() => applyTheme(null))
 </script>
 
 <template>

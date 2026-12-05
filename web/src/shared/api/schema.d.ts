@@ -157,6 +157,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/display": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change your own display settings
+         * @description Where your account card sits and your colour theme. Only ever your own.
+         */
+        put: operations["wfm_accounts_api_put_display"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -3852,6 +3872,26 @@ export interface components {
             /** Workingdays */
             workingDays: number;
         };
+        /** DisplayIn */
+        DisplayIn: {
+            /**
+             * Accountposition
+             * @enum {string}
+             */
+            accountPosition: "sidebar" | "header";
+            /**
+             * Theme
+             * @enum {string}
+             */
+            theme: "company" | "ocean" | "forest" | "plum" | "sky" | "graphite";
+        };
+        /** DisplayOut */
+        DisplayOut: {
+            /** Accountposition */
+            accountPosition: string;
+            /** Theme */
+            theme: string;
+        };
         /** EmployeeImportOut */
         EmployeeImportOut: {
             /** Created */
@@ -4636,6 +4676,7 @@ export interface components {
         };
         /** MeOut */
         MeOut: {
+            display: components["schemas"]["DisplayOut"];
             /** Displayname */
             displayName: string;
             /** Features */
@@ -7048,6 +7089,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    wfm_accounts_api_put_display: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisplayIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayOut"];
+                };
             };
         };
     };

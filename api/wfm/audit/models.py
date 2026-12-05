@@ -87,6 +87,10 @@ class Action(models.TextChoices):
         "notification.preferences_changed",
         "Notification email turned on or off",
     )
+    DISPLAY_PREFERENCES_CHANGED = (
+        "display.preferences_changed",
+        "Own display settings changed",
+    )
     HIRING_PLAN_CREATED = "hiring_plan.created", "Hiring plan created"
     HIRING_PLAN_CHANGED = "hiring_plan.changed", "Hiring plan changed"
     HIRING_PLAN_DELETED = "hiring_plan.deleted", "Hiring plan deleted"

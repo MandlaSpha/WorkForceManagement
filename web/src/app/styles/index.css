@@ -64,6 +64,70 @@
   --shadow-pop: 0 24px 60px -18px #000000cc, 0 0 0 1px #ffffff14;
 }
 
+/* Colour themes a person may pick for themselves (Appearance). `company` uses the deployment's
+   own colours; each palette below is checked for WCAG 2.1 AA: --brand-contrast on --brand, and the
+   sidebar text on its sidebar. The attribute selectors outrank the deployment's brand style. */
+:root[data-theme='ocean'] {
+  --brand: #0f766e;
+  --brand-soft: #d4efeb;
+  --side: #0a2324;
+  --side-top: #0f3030;
+}
+:root.dark[data-theme='ocean'] {
+  --brand: #2dd4bf;
+  --brand-soft: #0f312e;
+  --side: #081a1b;
+  --side-top: #0c2626;
+}
+:root[data-theme='forest'] {
+  --brand: #2e7d32;
+  --brand-soft: #dff0df;
+  --side: #0f2214;
+  --side-top: #16301d;
+}
+:root.dark[data-theme='forest'] {
+  --brand: #74d37a;
+  --brand-soft: #13301a;
+  --side: #0b1a0f;
+  --side-top: #112617;
+}
+:root[data-theme='plum'] {
+  --brand: #6b3fa0;
+  --brand-soft: #ece3f7;
+  --side: #1c1430;
+  --side-top: #271c42;
+}
+:root.dark[data-theme='plum'] {
+  --brand: #b99af5;
+  --brand-soft: #2a1f42;
+  --side: #150f24;
+  --side-top: #1e1633;
+}
+:root[data-theme='sky'] {
+  --brand: #0369a1;
+  --brand-soft: #dbeefa;
+  --side: #0a1d2b;
+  --side-top: #10293b;
+}
+:root.dark[data-theme='sky'] {
+  --brand: #56c2f5;
+  --brand-soft: #0c2a3a;
+  --side: #08161f;
+  --side-top: #0d2130;
+}
+:root[data-theme='graphite'] {
+  --brand: #374151;
+  --brand-soft: #e4e7ec;
+  --side: #111318;
+  --side-top: #1b1e25;
+}
+:root.dark[data-theme='graphite'] {
+  --brand: #cbd5e1;
+  --brand-soft: #262d38;
+  --side: #0c0e12;
+  --side-top: #15171c;
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);

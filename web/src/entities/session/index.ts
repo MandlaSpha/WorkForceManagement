@@ -9,5 +9,5 @@ export {
   isRole,
 } from './model/access'
 export type { Role } from './model/access'
-export { useSessionStore } from './model/store'
-export type { SessionUser } from './model/store'
+export { DEFAULT_DISPLAY, THEMES, useSessionStore } from './model/store'
+export type { DisplaySettings, SessionUser, ThemeKey } from './model/store'

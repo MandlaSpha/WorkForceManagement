@@ -3094,6 +3094,54 @@
         "title": "DemandOut",
         "type": "object"
       },
+      "DisplayIn": {
+        "properties": {
+          "accountPosition": {
+            "enum": [
+              "sidebar",
+              "header"
+            ],
+            "title": "Accountposition",
+            "type": "string"
+          },
+          "theme": {
+            "enum": [
+              "company",
+              "ocean",
+              "forest",
+              "plum",
+              "sky",
+              "graphite"
+            ],
+            "title": "Theme",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountPosition",
+          "theme"
+        ],
+        "title": "DisplayIn",
+        "type": "object"
+      },
+      "DisplayOut": {
+        "properties": {
+          "accountPosition": {
+            "title": "Accountposition",
+            "type": "string"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountPosition",
+          "theme"
+        ],
+        "title": "DisplayOut",
+        "type": "object"
+      },
       "EmployeeImportOut": {
         "properties": {
           "created": {
@@ -5194,6 +5242,9 @@
       },
       "MeOut": {
         "properties": {
+          "display": {
+            "$ref": "#/components/schemas/DisplayOut"
+          },
           "displayName": {
             "title": "Displayname",
             "type": "string"
@@ -5223,7 +5274,8 @@
           "displayName",
           "role",
           "mustChangePassword",
-          "features"
+          "features",
+          "display"
         ],
         "title": "MeOut",
         "type": "object"
@@ -11713,6 +11765,44 @@
           }
         },
         "summary": "Set the CSRF cookie and return the token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/display": {
+      "put": {
+        "description": "Where your account card sits and your colour theme. Only ever your own.",
+        "operationId": "wfm_accounts_api_put_display",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisplayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RoleSessionAuth": []
+          }
+        ],
+        "summary": "Change your own display settings",
         "tags": [
           "auth"
         ]

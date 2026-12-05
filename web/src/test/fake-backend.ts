@@ -68,6 +68,7 @@ export interface FakeUser {
   displayName: string
   role: string
   mustChangePassword?: boolean
+  display?: { accountPosition: string; theme: string }
 }
 
 export const ACCOUNTS: Record<string, { password: string; user: FakeUser }> = {
@@ -555,6 +556,19 @@ export const handlers = [
       ? HttpResponse.json({ ...backend.signedIn, features: backend.features })
       : problem(401, 'auth.required', 'Not authenticated'),
   ),
+
+  http.put('*/api/v1/auth/display', async ({ request }) => {
+    if (!backend.signedIn) return problem(401, 'auth.required', 'Not authenticated')
+    const body = (await request.json()) as { accountPosition: string; theme: string }
+    backend.writes.push({
+      method: 'PUT',
+      path: '/api/v1/auth/display',
+      body,
+      csrf: request.headers.get('X-CSRFToken'),
+    })
+    backend.signedIn = { ...backend.signedIn, display: body }
+    return HttpResponse.json(body)
+  }),
 
   http.post('*/api/v1/auth/logout', ({ request }) => {
     const csrf = request.headers.get('X-CSRFToken')
