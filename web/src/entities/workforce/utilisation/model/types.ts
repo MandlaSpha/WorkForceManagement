@@ -9,6 +9,9 @@ export type ContractCost = components['schemas']['UtilContractCostOut']
 export type PoolCost = components['schemas']['UtilPoolCostOut']
 export type TermsInput = components['schemas']['UtilTermsIn']
 export type UtilisationTerms = components['schemas']['UtilTermsOut']
+export type SavingsReport = components['schemas']['SavingsReportOut']
+export type SavingsFigures = components['schemas']['SavingsFiguresOut']
+export type SavingsMoney = components['schemas']['MoneyOut']
 
 /** A missing figure is a dash, never 0%. */
 export function pct(value: number | null | undefined): string {

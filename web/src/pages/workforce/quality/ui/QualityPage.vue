@@ -34,7 +34,10 @@ const WINDOWS = [
 const windowDays = computed(() => Number(days.value))
 
 const team = useQualityTeam(windowDays, canReview)
-const mine = useMyQuality(windowDays, true)
+// Only agents and leads are on the employee list and have results of their own; asking for anyone
+// else only earns a refusal (and a red line in the console).
+const hasOwn = computed(() => ['agent', 'lead'].includes(role.value))
+const mine = useMyQuality(windowDays, hasOwn)
 const chosen = ref<number | null>(null)
 const person = useQualityPerson(chosen, windowDays)
 
@@ -156,7 +159,7 @@ function coaching(p: { coachingDue?: string | null; coachingIsDue: boolean }): s
       </div>
     </section>
 
-    <section class="space-y-2" aria-labelledby="mine-title" aria-live="polite">
+    <section v-if="hasOwn" class="space-y-2" aria-labelledby="mine-title" aria-live="polite">
       <h2 id="mine-title" class="text-base font-semibold text-ink">My results</h2>
       <p v-if="mine.isPending.value" class="text-sm text-ink-muted">Loading…</p>
       <NoticeBox v-else-if="mine.isError.value" data-testid="mine-none">

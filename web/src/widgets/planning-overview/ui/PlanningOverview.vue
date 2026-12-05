@@ -163,8 +163,8 @@ function describe(item: Attention): string {
           </StatTile>
         </ul>
 
-        <div class="grid gap-4 xl:grid-cols-3">
-          <div class="space-y-4 xl:col-span-2">
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <div class="min-w-0 space-y-4 xl:col-span-2">
             <div class="overflow-x-auto rounded-xl border border-line bg-surface">
               <table class="w-full min-w-[40rem] text-left text-sm" data-testid="queue-table">
                 <caption class="px-4 py-3 text-left text-sm font-semibold text-ink">
@@ -251,7 +251,7 @@ function describe(item: Attention): string {
             </div>
           </div>
 
-          <div class="rounded-xl border border-line bg-surface p-4" data-testid="attention">
+          <div class="min-w-0 rounded-xl border border-line bg-surface p-4" data-testid="attention">
             <h3 class="text-sm font-semibold text-ink">Needs attention</h3>
             <p class="text-xs text-ink-muted">What to look at first this week.</p>
             <p v-if="data.attention.length === 0" class="mt-3 text-sm text-ink-muted">

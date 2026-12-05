@@ -77,6 +77,7 @@ const hm = (minutes: number) =>
           class="rounded-2xl bg-surface-muted p-3 text-sm"
         >
           <span class="block font-medium text-ink">{{ s.shift }}</span>
+          <span class="sr-only">, </span>
           <span class="block tabular-nums text-ink-muted">
             {{ formatDayLabel(s.day) }}, {{ clock(s.startTime) }}-{{ clock(s.endTime) }}
           </span>

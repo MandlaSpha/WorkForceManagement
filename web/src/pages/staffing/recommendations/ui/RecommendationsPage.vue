@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { useFlex, usePlan, useRecommendations } from '@/entities/scheduling'
+import { slotLabel, useFlex, usePlan, useRecommendations } from '@/entities/scheduling'
 import { useContextStore } from '@/features/context-filters'
 import { ApplyFlexButton } from '@/features/optimise/flex'
 import { ApplyRecommendationButton } from '@/features/optimise/recommendation'
 import { problemMessage } from '@/shared/api'
 import { NAV_ITEMS } from '@/shared/config'
+import IntervalChart from '@/shared/ui/IntervalChart.vue'
 import NoticeBox from '@/shared/ui/NoticeBox.vue'
 import { formatDayLabel } from '@/shared/lib/datetime'
 import PageHeader from '@/shared/ui/PageHeader.vue'
 import StatTile from '@/shared/ui/StatTile.vue'
+import TextField from '@/shared/ui/TextField.vue'
 
 const context = useContextStore()
 const screen = NAV_ITEMS.find((item) => item.key === 'recommendations')
@@ -28,6 +30,35 @@ const published = computed(() => plan.data.value?.rosterStatus === 'published')
 const list = computed(() => recommendations.data.value ?? [])
 // Fixes overlap, so they are not added up: the tile says what the best single one does.
 const best = computed(() => list.value.reduce((most, r) => Math.max(most, r.closes), 0))
+
+// The chart shows one day. It opens on the first day with a shortfall, and the picker can move it.
+const days = computed(() => Object.keys(plan.data.value?.cells ?? {}).sort())
+const picked = ref('')
+// A date typed outside the plan week is kept in the field with a hint, never silently swapped.
+const pickedOutside = computed(() => picked.value !== '' && !days.value.includes(picked.value))
+const chartDay = computed(() => {
+  if (picked.value && !pickedOutside.value) return picked.value
+  const cells = plan.data.value?.cells ?? {}
+  return days.value.find((d) => (cells[d] ?? []).some((c) => c.state === 'under')) ?? days.value[0]
+})
+const dayCells = computed(() =>
+  chartDay.value ? (plan.data.value?.cells[chartDay.value] ?? []) : [],
+)
+const chartPoints = computed(() =>
+  dayCells.value.map((c) => ({
+    label: slotLabel(c.slot),
+    bars: c.scheduled,
+    line: c.required,
+    state: (c.state ?? 'unknown') as 'under' | 'met' | 'over' | 'unknown',
+  })),
+)
+const dayUnder = computed(() => dayCells.value.filter((c) => c.state === 'under').length)
+const dayGap = computed(() =>
+  dayCells.value.reduce(
+    (sum, c) => sum + (c.variance !== null && c.variance < 0 ? -c.variance : 0),
+    0,
+  ),
+)
 </script>
 
 <template>
@@ -38,6 +69,47 @@ const best = computed(() => list.value.reduce((most, r) => Math.max(most, r.clos
   />
 
   <section class="space-y-4" aria-live="polite">
+    <!-- Without a forecast the requirement is unknown: a chart would wrongly read as fully covered. -->
+    <section
+      v-if="chartDay && !recommendations.isError.value"
+      class="rounded-2xl border border-line bg-surface p-4 shadow-card"
+      aria-labelledby="coverage-title"
+      data-testid="rec-coverage"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="coverage-title" class="text-base font-semibold text-ink">
+            Coverage: {{ formatDayLabel(chartDay) }}
+          </h2>
+          <p class="text-xs text-ink-muted">
+            Bars are scheduled agents, coloured against the requirement line.
+            {{ dayUnder }} under-staffed half-hours, {{ dayGap }} agent-half-hours short.
+          </p>
+        </div>
+        <TextField
+          :model-value="picked || chartDay"
+          type="date"
+          label="Day"
+          :min="days[0]"
+          :max="days.at(-1)"
+          :error="
+            pickedOutside
+              ? `Choose a day from ${formatDayLabel(days[0]!)} to ${formatDayLabel(days.at(-1)!)}.`
+              : undefined
+          "
+          data-testid="rec-day"
+          @update:model-value="picked = String($event)"
+        />
+      </div>
+      <IntervalChart
+        :points="chartPoints"
+        :summary="`Agents scheduled against agents required, ${formatDayLabel(chartDay)}.`"
+        bar-label="Agents scheduled"
+        line-label="Required (Erlang C + shrinkage)"
+        shared-scale
+      />
+    </section>
+
     <NoticeBox v-if="context.queueNumber === null">
       Choose a queue at the top of the page. Queues appear once call data has been imported.
     </NoticeBox>

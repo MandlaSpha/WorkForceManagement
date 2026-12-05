@@ -16,18 +16,22 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 
 from django.utils import timezone
 
 from wfm.accounts.models import Role, User
 from wfm.contracts import copilot_selectors as contract_reads
+from wfm.core.errors import ApiError
+from wfm.forecasting import copilot_selectors as forecast_reads
 from wfm.forecasting import selectors as forecast_selectors
 from wfm.people import copilot_selectors as people_reads
 from wfm.people import ess_selectors, swap_selectors
 from wfm.people import selectors as leave_selectors
 from wfm.scheduling import copilot_selectors as roster_reads
 from wfm.scheduling import selectors as roster_selectors
+from wfm.telephony import selectors as telephony_selectors
 
 MAX_ROWS = 25  # rows a tool hands back; the answer says when there were more
 MAX_TEXT = 300
@@ -89,13 +93,26 @@ def _day_gap(plan: Any, day: date) -> tuple[int, int]:
     return gap, sum(1 for c in cells if c.state == "under")
 
 
+def _over(plan: Any, days: list[date]) -> tuple[int, int]:
+    """People-half-hours over the requirement, and half-hours over, across `days`."""
+    cells = [c for d in days for c in plan.cells.get(d, []) if c.variance is not None]
+    return sum(max(c.variance, 0) for c in cells), sum(1 for c in cells if c.state == "over")
+
+
 def coverage_gaps(user: User, params: Mapping[str, Any]) -> ToolResult:
     day: date = params["day"]
     week = params.get("scope") == "week"
+    over = params.get("direction") == "over"
     found = roster_selectors.overview(user, _monday(day))
     rows: list[dict[str, Any]] = []
     for plan in found.plans:
         if plan.summary.intervals_known == 0:
+            continue
+        if over:
+            days = list(plan.cells) if week else [day]
+            extra, over_n = _over(plan, days)
+            if extra > 0:
+                rows.append({"queue": plan.queue.name, "over": extra, "over_intervals": over_n})
             continue
         if week:
             gap, under = plan.summary.gap, plan.summary.under_intervals
@@ -103,9 +120,10 @@ def coverage_gaps(user: User, params: Mapping[str, Any]) -> ToolResult:
             gap, under = _day_gap(plan, day)
         if gap > 0:
             rows.append({"queue": plan.queue.name, "gap": gap, "under_intervals": under})
-    rows.sort(key=lambda r: (-r["gap"], r["queue"]))
+    rows.sort(key=lambda r: (-r.get("gap", r.get("over", 0)), r["queue"]))
     facts: dict[str, Any] = {
         "scope": "week" if week else "day",
+        "direction": "over" if over else "short",
         "day": _iso(day),
         "week_start": _iso(found.week_start),
         "queues_with_forecast": sum(1 for p in found.plans if p.summary.intervals_known > 0),
@@ -183,6 +201,196 @@ def forecast_status(user: User, params: Mapping[str, Any]) -> ToolResult:
     return ToolResult(
         "forecast_status", {"queues": rows[:MAX_ROWS]}, len(rows[:MAX_ROWS]), "/forecast"
     )
+
+
+def _r1(value: float | Decimal | None) -> float | None:
+    return None if value is None else round(float(value), 1)
+
+
+def _named(names: list[str], hint: str) -> list[str]:
+    """The queue names the question mentions, longest first ("Service Desk" before "Desk")."""
+    return sorted((n for n in names if n.lower() in hint), key=len, reverse=True)
+
+
+def expected_calls(user: User, params: Mapping[str, Any]) -> ToolResult:
+    day: date = params["day"]
+    week = params.get("scope") == "week"
+    first = _monday(day) if week else day
+    last = first + timedelta(days=6) if week else day
+    demand = forecast_reads.expected_calls(user, first, last)
+    named = _named([d.queue for d in demand], _text(params, "queue"))
+    if named:
+        demand = [d for d in demand if d.queue == named[0]]
+    totals: dict[date, float] = {}
+    for d in demand:
+        for when, calls in d.by_day.items():
+            totals[when] = totals.get(when, 0.0) + calls
+    busiest = max(totals.items(), key=lambda kv: (kv[1], -kv[0].toordinal()), default=None)
+    facts: dict[str, Any] = {
+        "scope": "week" if week else "day",
+        "first": _iso(first),
+        "last": _iso(last),
+        "total": round(sum(totals.values())),
+        "queues": [
+            {
+                "queue": d.queue,
+                "calls": round(d.calls),
+                "peak_day": _iso(d.peak_day) if d.peak_day else None,
+                "peak_time": d.peak_slot,
+                "peak_calls": _r1(d.peak_calls),
+            }
+            for d in demand[:MAX_ROWS]
+        ],
+        "days": [{"day": _iso(k), "calls": round(v)} for k, v in sorted(totals.items())],
+        "busiest_day": _iso(busiest[0]) if busiest else None,
+        "busiest_calls": round(busiest[1]) if busiest else None,
+    }
+    return ToolResult("expected_calls", facts, len(facts["queues"]), "/forecast")
+
+
+def service_kpis(user: User, params: Mapping[str, Any]) -> ToolResult:
+    first: date = params["first"]
+    last: date = params["last"]
+    if last < first:
+        first, last = last, first
+    summary = telephony_selectors.kpi_summary(user, first, last)
+    targets = {q.name: _r1(q.sl_target_pct) for q in telephony_selectors.visible_queues(user)}
+    rows = [q for q in summary.queues if q.kpis.offered > 0]
+    named = _named([q.name for q in rows], _text(params, "queue"))
+    chosen = [q for q in rows if q.name == named[0]] if named else []
+    total = chosen[0] if chosen else summary.total
+
+    def figures(k: Any) -> dict[str, Any]:
+        return {
+            "offered": k.offered,
+            "answered": k.answered,
+            "service_level_pct": _r1(k.service_level_pct),
+            "abandon_pct": _r1(k.abandon_pct),
+            "asa_s": None if k.asa_s is None else round(k.asa_s),
+            "aht_s": None if k.aht_s is None else round(k.aht_s),
+        }
+
+    facts: dict[str, Any] = {
+        "first": _iso(first),
+        "last": _iso(last),
+        "queue": chosen[0].name if chosen else None,
+        "target_pct": targets.get(chosen[0].name) if chosen else None,
+        "total": figures(total.kpis),
+        "queues": []
+        if chosen
+        else [
+            {
+                "queue": q.name,
+                "service_level_pct": _r1(q.kpis.service_level_pct),
+                "target_pct": targets.get(q.name),
+            }
+            for q in sorted(rows, key=lambda q: q.name)[:MAX_ROWS]
+        ],
+    }
+    return ToolResult("service_kpis", facts, 1 + len(facts["queues"]), "/analytics")
+
+
+ACCURACY_QUEUES = 3  # a backtest per queue is the slow part: the question names one, or the top 3
+
+
+def forecast_accuracy(user: User, params: Mapping[str, Any]) -> ToolResult:
+    queues = telephony_selectors.visible_queues(user)
+    named = _named([q.name for q in queues], _text(params, "queue"))
+    picked = [q for q in queues if q.name == named[0]] if named else queues[:ACCURACY_QUEUES]
+    rows = []
+    for queue in picked:
+        try:
+            found = forecast_selectors.forecast_accuracy(user, queue.pk)
+        except ApiError:
+            continue
+        rows.append(
+            {
+                "queue": queue.name,
+                "daily_pct": _r1(found.overall_daily_pct),
+                "interval_pct": _r1(found.overall_pct),
+                "bias_pct": _r1(found.bias_pct),
+                "days_tested": len(found.days),
+            }
+        )
+    return ToolResult("forecast_accuracy", {"queues": rows}, len(rows), "/forecast")
+
+
+def staffing_at(user: User, params: Mapping[str, Any]) -> ToolResult:
+    """At one half-hour, or (no time given) at each queue's busiest half-hour of the day."""
+    day: date = params["day"]
+    at = _text(params, "time")
+    slot: int | None = None
+    if at:
+        try:
+            hour, minute = (int(x) for x in at.split(":"))
+            slot = hour * 2 + (1 if minute >= 30 else 0)
+            if not 0 <= slot < 48:
+                raise ValueError(at)
+        except ValueError:
+            raise ToolParamsError("time must be HH:MM") from None
+    found = roster_selectors.overview(user, _monday(day))
+    plans = [p for p in found.plans if p.summary.intervals_known > 0]
+    named = _named([p.queue.name for p in plans], _text(params, "queue"))
+    if named:
+        plans = [p for p in plans if p.queue.name == named[0]]
+    rows = []
+    for plan in sorted(plans, key=lambda p: p.queue.name):
+        known = [c for c in plan.cells.get(day, []) if c.required is not None]
+        if slot is None:
+            cell = max(known, key=lambda c: (c.required or 0, -c.slot), default=None)
+        else:
+            cell = next((c for c in known if c.slot == slot), None)
+        if cell is None:
+            continue
+        rows.append(
+            {
+                "queue": plan.queue.name,
+                "time": f"{cell.slot // 2:02d}:{(cell.slot % 2) * 30:02d}",
+                "required": cell.required,
+                "rostered": cell.scheduled,
+                "state": cell.state,
+            }
+        )
+    facts: dict[str, Any] = {
+        "day": _iso(day),
+        "time": None if slot is None else f"{slot // 2:02d}:{(slot % 2) * 30:02d}",
+        "queues": rows[:MAX_ROWS],
+    }
+    return ToolResult("staffing_at", facts, len(facts["queues"]), "/planner")
+
+
+def leave_overview(user: User, params: Mapping[str, Any]) -> ToolResult:
+    """Approved and waiting leave that touches a week (or a day). The selector scopes it: every
+    team for a planner or admin, the lead's own team for a lead."""
+    day: date = params["day"]
+    week = params.get("scope") == "week"
+    first = _monday(day) if week else day
+    last = first + timedelta(days=6) if week else day
+    wanted = ("pending",) if params.get("status") == "pending" else ("approved", "pending")
+    found = [
+        r
+        for r in leave_selectors.requests(user).filter(start_date__lte=last, end_date__gte=first)
+        if r.status in wanted
+    ]
+    found.sort(key=lambda r: (r.start_date, r.employee.name))
+    rows = [
+        {
+            "name": r.employee.name,
+            "leave_type": r.leave_type.name,
+            "start": _iso(r.start_date),
+            "end": _iso(r.end_date),
+            "status": "waiting" if r.status == "pending" else r.status,
+        }
+        for r in found[:MAX_ROWS]
+    ]
+    facts = {
+        "scope": "week" if week else "day",
+        "first": _iso(first),
+        "last": _iso(last),
+        "items": rows,
+        "more": max(0, len(found) - MAX_ROWS),
+    }
+    return ToolResult("leave_overview", facts, len(rows), "/leave")
 
 
 # --- team lead -------------------------------------------------------------------------------
@@ -329,21 +537,67 @@ def my_contracts_capacity(user: User, params: Mapping[str, Any]) -> ToolResult:
 _DAY = Param("day", "day")
 _SCOPE = Param("scope", "text")
 _QUEUE = Param("queue", "text")
+_PLANNING = frozenset({Role.PLANNER, Role.ADMIN})
 
 _TOOLS = (
     Tool(
         "coverage_gaps",
-        "Which queues are short of the people needed, for a day or a week.",
-        frozenset({Role.PLANNER, Role.ADMIN}),
-        (_SCOPE, _DAY),
+        "Which queues are short of (or over) the people needed, for a day or a week.",
+        _PLANNING,
+        (_SCOPE, _DAY, Param("direction", "text")),
         coverage_gaps,
         "Which queue has the biggest gap on Tuesday?",
         "Planner",
     ),
     Tool(
+        "staffing_at",
+        "People required against people rostered at one half-hour of a day, per queue.",
+        _PLANNING,
+        (_DAY, Param("time", "text", required=True), _QUEUE),
+        staffing_at,
+        "How many agents do we need at 10:00 tomorrow?",
+        "Planner",
+    ),
+    Tool(
+        "expected_calls",
+        "Calls the published forecast expects for a day or a week, and the busiest day and time.",
+        _PLANNING,
+        (_SCOPE, _DAY, _QUEUE),
+        expected_calls,
+        "How many calls do we expect tomorrow?",
+        "Forecast",
+    ),
+    Tool(
+        "forecast_accuracy",
+        "How close the forecast came to the calls that really arrived, per queue.",
+        _PLANNING,
+        (_QUEUE,),
+        forecast_accuracy,
+        "How accurate is the forecast?",
+        "Forecast",
+    ),
+    Tool(
+        "service_kpis",
+        "Measured service level, abandon rate, speed of answer and handling time for a period.",
+        frozenset({Role.PLANNER, Role.ADMIN, Role.EXECUTIVE}),
+        (Param("first", "day"), Param("last", "day"), _QUEUE),
+        service_kpis,
+        "What was our service level last week?",
+        "Analytics",
+    ),
+    Tool(
+        "leave_overview",
+        "Approved and waiting leave in a week or on a day (your own team for a team lead).",
+        frozenset({Role.PLANNER, Role.ADMIN, Role.LEAD}),
+        (_SCOPE, _DAY, Param("status", "text")),
+        leave_overview,
+        "Who is on leave next week?",
+        "Leave",
+    ),
+    Tool(
         "why_short",
         "Required against rostered people and approved leave for one queue on one day.",
-        frozenset({Role.PLANNER, Role.ADMIN}),
+        _PLANNING,
         (_QUEUE, _DAY),
         why_short,
         "Why is Tuesday short?",

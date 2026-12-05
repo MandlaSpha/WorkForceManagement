@@ -16,7 +16,7 @@ import type { Assignee, ContractRow, Customer } from '@/entities/contract'
 import type { Overtime, OvertimeSummary, PayStatus, Standby } from '@/entities/overtime'
 import type { HiringPlan, HiringPlanSummary } from '@/entities/workforce/hiring-plan'
 import type { AttendanceDay, MyAttendance } from '@/entities/workforce/attendance'
-import type { CostReport, UtilisationReport } from '@/entities/workforce/utilisation'
+import type { CostReport, SavingsReport, UtilisationReport } from '@/entities/workforce/utilisation'
 import type { WorkloadBalance } from '@/entities/workforce/workload-balance'
 import type { Credential, Requirement, SkillGap } from '@/entities/workforce/skills'
 import type { QualityPerson, QualityTeam } from '@/entities/workforce/quality'
@@ -218,6 +218,9 @@ export const backend = {
   /** Utilisation, cost (pay roles) and workload balance. A null answers 404. */
   utilisation: null as UtilisationReport | null,
   costs: null as CostReport | null,
+  /** Cost and savings (COST-01); a problem answers instead when `savingsProblem` is set. */
+  savings: null as SavingsReport | null,
+  savingsProblem: null as { status: number; code: string; detail: string } | null,
   balance: null as WorkloadBalance | null,
   /** The months and days asked about, in order. */
   utilisationQueries: [] as string[],
@@ -376,6 +379,8 @@ export const backend = {
     this.myAttendance = null
     this.utilisation = null
     this.costs = null
+    this.savings = null
+    this.savingsProblem = null
     this.balance = null
     this.utilisationQueries = []
     this.credentials = []
@@ -1162,6 +1167,16 @@ export const handlers = [
       ? HttpResponse.json(backend.costs)
       : problem(403, 'auth.forbidden', 'Not allowed'),
   ),
+  http.get('*/api/v1/utilisation/savings', ({ request }) => {
+    backend.utilisationQueries.push(new URL(request.url).searchParams.get('month') ?? '')
+    if (backend.savingsProblem) {
+      const p = backend.savingsProblem
+      return problem(p.status, p.code, p.detail)
+    }
+    return backend.savings
+      ? HttpResponse.json(backend.savings)
+      : problem(403, 'auth.forbidden', 'Not allowed')
+  }),
   http.put('*/api/v1/utilisation/contracts/:id/terms', async (info) => {
     const response = await schedulingWrite(info, 'PUT')
     if (!response.ok) return response

@@ -502,7 +502,7 @@ def test_the_guard_unit() -> None:
 
 def test_the_rule_based_answerer_gets_no_database_and_sees_only_its_roles_tools() -> None:
     names = {t.name for t in tools.tools_for("executive")}
-    assert names == {"coverage_summary", "absence_rate"}
+    assert names == {"coverage_summary", "absence_rate", "service_kpis"}
     calls: list[str] = []
 
     def spy(name: str, params: Mapping[str, Any]) -> tools.ToolResult:

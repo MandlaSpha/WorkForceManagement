@@ -318,6 +318,17 @@ export const NAV_ITEMS = [
       'Worked against billable hours by team, customer and contract, and what that time costs.',
   },
   {
+    key: 'savings',
+    path: '/cost-savings',
+    label: 'Cost & savings',
+    group: 'Insight',
+    icon: 'trending-up',
+    feature: 'insight',
+    phase: 8,
+    subtitle:
+      'What the roster costs, paid time nobody was needed for, and shortfalls covered by borrowing.',
+  },
+  {
     key: 'calibration',
     path: '/calibration',
     label: 'Calibration',

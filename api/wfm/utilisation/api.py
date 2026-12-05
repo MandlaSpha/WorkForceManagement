@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from django.db import transaction
 from django.http import HttpRequest
 from ninja import Router, Schema
 from wfm_engine import utilisation as util
@@ -13,14 +14,22 @@ from wfm_engine import utilisation as util
 from wfm.core.features import Feature
 from wfm.core.permissions import RoleSessionAuth, current_user
 
-from . import selectors, services
-from .policy import BALANCE_ROLES, COST_ROLES, GROUP_ROLES, TERMS_WRITE_ROLES
+from . import savings_selectors, selectors, services
+from .policy import (
+    BALANCE_ROLES,
+    COST_ROLES,
+    EXACT_ROLES,
+    GROUP_ROLES,
+    SAVINGS_ROLES,
+    TERMS_WRITE_ROLES,
+)
 
 router = Router(tags=["utilisation"])
 READ = RoleSessionAuth(*sorted(GROUP_ROLES), feature=Feature.INSIGHT)
 COST = RoleSessionAuth(*sorted(COST_ROLES), feature=Feature.INSIGHT)
 TERMS = RoleSessionAuth(*sorted(TERMS_WRITE_ROLES), feature=Feature.INSIGHT)
 BALANCE = RoleSessionAuth(*sorted(BALANCE_ROLES), feature=Feature.SCHEDULING)
+SAVINGS = RoleSessionAuth(*sorted(SAVINGS_ROLES), feature=Feature.INSIGHT)
 
 
 class UtilFigures(Schema):
@@ -302,4 +311,110 @@ def get_balance(request: HttpRequest, day: date) -> BalanceDayOut:
             )
             for m in found.suggestions
         ],
+    )
+
+
+# --- COST-01: cost and savings (ADR 0006) -------------------------------------------------------
+
+
+class MoneyOut(Schema):
+    rands: float | None  # None: withheld, or nothing to price it from
+    withheld: bool  # hidden because too few people are behind it (executives only)
+
+
+class SavingsFiguresOut(Schema):
+    rosterHours: float  # noqa: N815 - paid hours on published rosters
+    rosterCost: MoneyOut  # noqa: N815
+    idleHours: float  # noqa: N815 - people on the phones beyond the need
+    idleCost: MoneyOut  # noqa: N815
+    closedHours: float  # noqa: N815 - shortfall covered by people borrowed from other queues
+    closedValueLow: MoneyOut  # noqa: N815 - at the ordinary rate: the firm lower bound
+    closedValueHigh: MoneyOut  # noqa: N815 - at the overtime rate: the ceiling
+    knownHalfHours: int  # noqa: N815 - queue half-hours with a known need
+
+
+class SavingsQueueOut(Schema):
+    queueId: int  # noqa: N815
+    queue: str
+    figures: SavingsFiguresOut
+
+
+class OvertimeSpendOut(Schema):
+    spent: MoneyOut  # overtime, standby and call-outs, as on the Overtime screen
+    budgetRands: float | None  # noqa: N815
+    left: MoneyOut  # budget less spent; negative is over
+    unreconciled: int  # approved, past, worked time not yet recorded
+    missingPrices: int  # noqa: N815 - approved with no salary on file: not in the spend
+
+
+class SavingsReportOut(Schema):
+    month: date
+    asOf: date  # noqa: N815 - half-hours before this day are "to date"
+    basis: str  # "modelled": published rosters at current pay, against the current forecast
+    rounded: bool  # executive view: rounded, and small figures withheld
+    priced: bool  # a blended rate could be worked out
+    incomplete: bool  # someone on the roster has no salary on file: roster cost is a minimum
+    borrowingTrackedFrom: date  # noqa: N815 - lent shifts were not recorded before this day
+    total: SavingsFiguresOut
+    toDate: SavingsFiguresOut  # noqa: N815
+    restOfMonth: SavingsFiguresOut  # noqa: N815
+    queues: list[SavingsQueueOut]
+    overtime: OvertimeSpendOut
+
+
+def _money(m: savings_selectors.Money) -> MoneyOut:
+    return MoneyOut(rands=_f(m.amount), withheld=m.withheld)
+
+
+def _savings_figures(f: savings_selectors.Figures) -> SavingsFiguresOut:
+    return SavingsFiguresOut(
+        rosterHours=round(float(f.roster_minutes) / 60, 1),
+        rosterCost=_money(f.roster_cost),
+        idleHours=f.idle_slots / 2,
+        idleCost=_money(f.idle_cost),
+        closedHours=f.closed_slots / 2,
+        closedValueLow=_money(f.closed_low),
+        closedValueHigh=_money(f.closed_high),
+        knownHalfHours=f.known_slots,
+    )
+
+
+@router.get(
+    "/savings",
+    auth=SAVINGS,
+    response=SavingsReportOut,
+    summary="Roster cost, paid idle time, shortfall closed by borrowing and overtime for a month",
+)
+def get_savings(request: HttpRequest, month: date) -> SavingsReportOut:
+    user = current_user(request)
+    first = selectors.check_month(month)
+    with transaction.atomic():
+        found = savings_selectors.savings_report(user, first)
+        if user.role not in EXACT_ROLES:  # an executive's view is audited, without any figure
+            services.record_cost_viewed(user=user, month=f"{first:%Y-%m}")
+    o = found.overtime
+    return SavingsReportOut(
+        month=found.month,
+        asOf=found.as_of,
+        basis="modelled",
+        rounded=found.rounded,
+        priced=found.priced,
+        incomplete=found.incomplete,
+        borrowingTrackedFrom=found.borrowing_tracked_from,
+        total=_savings_figures(found.total),
+        toDate=_savings_figures(found.to_date),
+        restOfMonth=_savings_figures(found.rest_of_month),
+        queues=[
+            SavingsQueueOut(
+                queueId=r.queue.pk, queue=r.queue.name, figures=_savings_figures(r.figures)
+            )
+            for r in found.queues
+        ],
+        overtime=OvertimeSpendOut(
+            spent=_money(o.spent),
+            budgetRands=_f(o.budget),
+            left=_money(o.left),
+            unreconciled=o.unreconciled,
+            missingPrices=o.missing_prices,
+        ),
     )

@@ -1,3 +1,5 @@
+import { formatFixed } from '@/shared/lib/format'
+
 export const KIND_LABEL: Record<string, string> = {
   weekday: 'Weekday',
   sunday: 'Sunday',
@@ -14,7 +16,7 @@ export function timeLabel(start: string, end: string, minutes: number): string {
 
 /** Rands to the cent, "R 1 234.50" style with a thin grouping space. */
 export function rands(amount: number): string {
-  return `R ${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `R ${formatFixed(amount, 2)}`
 }
 
 /** A request can be withdrawn while it waits, or before its day is over if approved. */

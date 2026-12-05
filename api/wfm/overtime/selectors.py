@@ -5,14 +5,15 @@ the day, and only for the roles allowed to see a pay figure."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.utils import timezone
 from wfm_engine import overtime as pricing
 
-from wfm.accounts.models import User
+from wfm.accounts.models import Role, User
 from wfm.people.calendar import public_holidays
 from wfm.scheduling.models import Employee
 from wfm.scheduling.selectors import rules_on
@@ -179,20 +180,46 @@ class Summary:
     call_out_cost: Decimal
     total: Decimal
     budget: Decimal | None
+    # What each person's overtime, standby and call-outs add to the total: for the disclosure
+    # control of COST-01 only. Never returned by an endpoint.
+    by_person: dict[int, Decimal] = field(default_factory=dict)
+
+
+def _bounds(month: date) -> tuple[date, date]:
+    first = month.replace(day=1)
+    return first, (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
 
 
 def summary(user: User, month: date) -> Summary:
     """Overtime and standby for a calendar month, for the roles that see pay."""
     if user.role not in COST_ROLES:
         raise PermissionError("pay figures are for the roles that approve overtime")
-    first = month.replace(day=1)
-    last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
-    today = timezone.localdate()
-    approved = list(
-        OvertimeRequest.objects.for_user(user).filter(
-            status=OvertimeStatus.APPROVED, day__gte=first, day__lte=last
-        )
+    first, last = _bounds(month)
+    approved = OvertimeRequest.objects.for_user(user).filter(
+        status=OvertimeStatus.APPROVED, day__gte=first, day__lte=last
     )
+    booked = StandbyShift.objects.for_user(user).filter(
+        status=StandbyStatus.BOOKED, day__gte=first, day__lte=last
+    )
+    return _month(first, list(approved), list(booked))
+
+
+def month_totals(user: User, month: date, roles: frozenset[Role]) -> Summary:
+    """The same month as `summary`, worked out for a module that only shows TOTALS (COST-01):
+    the caller names the roles it allows and passes nothing about a person on."""
+    first, last = _bounds(month)
+    approved = OvertimeRequest.objects.totals_for(user, roles).filter(
+        status=OvertimeStatus.APPROVED, day__gte=first, day__lte=last
+    )
+    booked = StandbyShift.objects.totals_for(user, roles).filter(
+        status=StandbyStatus.BOOKED, day__gte=first, day__lte=last
+    )
+    return _month(first, list(approved), list(booked))
+
+
+def _month(first: date, approved: list[OvertimeRequest], booked: list[StandbyShift]) -> Summary:
+    today = timezone.localdate()
+    by_person: dict[int, Decimal] = defaultdict(Decimal)
     cost = Decimal(0)
     missing = unreconciled = worked = extra = 0
     for r in approved:
@@ -208,13 +235,11 @@ def summary(user: User, month: date) -> Summary:
             missing += 1
         else:
             cost += amount
-    booked = list(
-        StandbyShift.objects.for_user(user).filter(
-            status=StandbyStatus.BOOKED, day__gte=first, day__lte=last
-        )
-    )
+            by_person[r.employee_id] += amount
     allowances = sum((s.allowance for s in booked), Decimal(0))
     call_cost = sum((s.call_out_cost or Decimal(0) for s in booked), Decimal(0))
+    for s in booked:
+        by_person[s.employee_id] += s.allowance + (s.call_out_cost or Decimal(0))
     budget = OvertimeBudget.objects.filter(month=first).first()
     return Summary(
         month=first,
@@ -231,4 +256,5 @@ def summary(user: User, month: date) -> Summary:
         call_out_cost=call_cost,
         total=cost + allowances + call_cost,
         budget=budget.amount if budget else None,
+        by_person=dict(by_person),
     )

@@ -170,15 +170,17 @@ class TestHonestyAboutWhatIsNotKnown:
         assert forecast["label"] == "published"
         assert forecast["assumptionsConfirmed"] is True
 
-    def test_the_requirement_with_shrinkage_is_what_is_compared(self) -> None:
-        # required_raw is the agents on the phone; required is what must be rostered.
+    def test_people_on_the_phones_are_compared_with_the_need_before_shrinkage(self) -> None:
+        # required_raw is the agents on the phones; required adds shrinkage for headcount planning.
+        # The roster side is already people on the phones (breaks taken off), so comparing it with
+        # the shrinkage figure would count breaks twice.
         from wfm.forecasting.models import ForecastInterval
 
         shifts = standard_shifts()
         publish_forecast(queue(), {(MON, 20): 6})
         ForecastInterval.objects.filter(required=6).update(required_raw=4)
         assign(login(), queue(), person(), MON, shifts["D1"])
-        assert cell(plan(), "2026-05-25", 20)["required"] == 6
+        assert cell(plan(), "2026-05-25", 20)["required"] == 4
 
 
 class TestCoverageEdges:

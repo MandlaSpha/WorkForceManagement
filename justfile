@@ -94,6 +94,17 @@ dev-grafana:
 dev-grafana:
     WFM_GRAFANA=1 dotnet run --project infra/aspire/WfmAppHost --launch-profile http
 
+# `dev` plus a local open-weight model for the Copilot (ADR 0005): Ollama in a container on the GPU,
+# on http://localhost:11434 only. The first start downloads the model (qwen2.5:7b-instruct, about
+# 5 GB; set WFM_COPILOT_MODEL to choose another). Without it the Copilot answers from its rules.
+[windows]
+dev-model:
+    $env:WFM_LOCAL_MODEL = "1"; dotnet run --project infra/aspire/WfmAppHost --launch-profile http
+
+[unix]
+dev-model:
+    WFM_LOCAL_MODEL=1 dotnet run --project infra/aspire/WfmAppHost --launch-profile http
+
 # Everything CI runs (grows as security and CI-only checks are added).
 # The two halves are independent (lint/types/unit tests; API tests on their own Postgres), so they
 # run side by side. About 2 minutes instead of 5.

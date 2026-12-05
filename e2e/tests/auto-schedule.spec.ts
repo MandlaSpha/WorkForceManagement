@@ -7,9 +7,9 @@ import { addDays, rand } from './report'
  * Auto-schedule against the real stack (SCH-05, PLN-04).
  *
  * The same hand-worked queue as the roster spec: 10 answered calls at 10:00 on each of two Mondays
- * make the forecast for the Monday after need 5 people at 10:00 and none at any other half-hour.
+ * make the forecast for the Monday after need 5 people to roster at 10:00 (3 on the phones) and none at any other half-hour.
  * Two people can work the queue, so the best the optimiser can do is put both on a shift that
- * covers 10:00: the gap goes from 5 to 3. It cannot do more, and must not invent people.
+ * covers 10:00: the gap on the phones goes from 3 to 1. It cannot do more, and must not invent people.
  */
 test.beforeAll(() => {
   if (!PASSWORD) throw new Error('Set WFM_DEMO_PASSWORD to the demo account password.')
@@ -87,8 +87,8 @@ test('a planner previews and applies auto-schedule, the roster rules still hold,
   await page.getByRole('button', { name: 'Auto-schedule' }).click()
   const summary = page.getByTestId('auto-summary')
   await expect(summary).toContainText('2 shifts would be added')
-  await expect(summary).toContainText('5 now')
-  await expect(summary).toContainText('3 after')
+  await expect(summary).toContainText('3 now')
+  await expect(summary).toContainText('1 after')
   await expect(page.getByTestId(`on-${target}`)).toHaveText('0 on')
 
   // Apply: both people are rostered and the planner heatmap follows.
@@ -96,7 +96,7 @@ test('a planner previews and applies auto-schedule, the roster rules still hold,
   await expect(page.getByTestId('auto-result')).toContainText('Added 2 shifts')
   await expect(page.getByTestId(`on-${target}`)).toHaveText('2 on')
   await page.getByRole('link', { name: 'Planner' }).click()
-  await expect(page.getByTestId(`cell-${target}-20`)).toHaveText('−3')
+  await expect(page.getByTestId(`cell-${target}-20`)).toHaveText('−1')
 
   // Running it again finds nothing more to add.
   await page.getByRole('link', { name: 'Roster' }).click()

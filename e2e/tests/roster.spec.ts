@@ -21,10 +21,11 @@ import { addDays, rand } from './report'
  * Mondays so the week picker is one click away; the queue is made up for this run, so nothing
  * else can reach its history.
  *
- *   one person on a 09:00-17:30 shift  -> 10:00 is 1 - 5 = -4, gap 4
- *   two people                         -> 10:00 is 2 - 5 = -3, gap 3
+ *   (the planner compares people on the phones with the 3 needed on the phones)
+ *   one person on a 09:00-17:30 shift  -> 10:00 is 1 - 3 = -2, gap 2
+ *   two people                         -> 10:00 is 2 - 3 = -1, gap 1
  *   everywhere else the day has no calls, so 2 scheduled against 0 required is +2
- *   scheduled people x half-hours: 2 x 17 = 34; required 5
+ *   scheduled people x half-hours: 2 x 17 = 34; required 3
  */
 test.beforeAll(() => {
   if (!PASSWORD) throw new Error('Set WFM_DEMO_PASSWORD to the demo account password.')
@@ -113,9 +114,9 @@ test('shifts, people and a roster change the planner heatmap, and publishing loc
     await page.getByLabel('Queue').selectOption({ label: queue })
     await page.getByRole('button', { name: 'Next week' }).click()
     await page.getByRole('link', { name: 'Planner' }).click()
-    await expect(cell(20)).toHaveText('−5')
-    await expect(page.getByTestId('kpi-gap')).toContainText('0 scheduled · 5 required')
-    await expect(page.getByTestId('kpi-worst')).toContainText('−5')
+    await expect(cell(20)).toHaveText('−3')
+    await expect(page.getByTestId('kpi-gap')).toContainText('0 scheduled · 3 required')
+    await expect(page.getByTestId('kpi-worst')).toContainText('−3')
     await expect(page.getByTestId('assumptions-notice')).toHaveCount(0)
     // A day the forecast does not cover is unknown, never zero.
     await expect(page.getByTestId(`cell-${addDays(target, 1)}-20`)).toHaveText('·')
@@ -128,7 +129,7 @@ test('shifts, people and a roster change the planner heatmap, and publishing loc
       .selectOption({ label: shift })
     await expect(page.getByTestId(`on-${target}`)).toHaveText('1 on')
     await page.getByRole('link', { name: 'Planner' }).click()
-    await expect(cell(20)).toHaveText('−4')
+    await expect(cell(20)).toHaveText('−2')
     await expect(cell(18)).toHaveText('+1')
 
     await page.getByRole('link', { name: 'Roster' }).click()
@@ -137,10 +138,10 @@ test('shifts, people and a roster change the planner heatmap, and publishing loc
       .selectOption({ label: shift })
     await expect(page.getByTestId(`on-${target}`)).toHaveText('2 on')
     await page.getByRole('link', { name: 'Planner' }).click()
-    await expect(cell(20)).toHaveText('−3')
+    await expect(cell(20)).toHaveText('−1')
     await expect(cell(18)).toHaveText('+2')
-    await expect(page.getByTestId('kpi-gap')).toContainText('34 scheduled · 5 required')
-    await expect(page.getByTestId('kpi-worst')).toContainText('−3 at 10:00')
+    await expect(page.getByTestId('kpi-gap')).toContainText('34 scheduled · 3 required')
+    await expect(page.getByTestId('kpi-worst')).toContainText('−1 at 10:00')
     await expectNoAccessibilityViolations(page)
     // The under/over colours must keep their contrast in dark mode too.
     await page.getByRole('button', { name: 'Switch to dark mode' }).click()

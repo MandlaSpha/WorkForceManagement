@@ -14,8 +14,9 @@ import { addDays, rand } from './report'
  * The planning overview on the dashboard, against the real stack.
  *
  * The same hand-worked queue as the forecast spec: 10 calls at 10:00 on two Mondays, so the
- * Monday after needs 5 people to roster at 10:00. With nobody rostered that is one half-hour
- * short by 5: gap 5, one under-staffed interval of the 48 the forecast covers, worst -5 at 10:00.
+ * Monday after needs 5 people to roster at 10:00, which is 3 on the phones (30% shrinkage is for
+ * headcount, not the gap). With nobody rostered that is one half-hour short by 3: gap 3, one
+ * under-staffed interval of the 48 the forecast covers, worst -3 at 10:00.
  * Other specs leave their own queues in the shared database, so the test reads only this queue's
  * row and attention item.
  */
@@ -54,9 +55,9 @@ test('a published forecast shows up as a gap on the dashboard, and opens the que
   await page.getByRole('button', { name: 'Next week' }).click()
 
   const row = page.getByTestId('queue-table').getByRole('row', { name: new RegExp(queue) })
-  await expect(row.locator('[data-col="gap"]')).toHaveText('5')
+  await expect(row.locator('[data-col="gap"]')).toHaveText('3')
   await expect(row.locator('[data-col="under"]')).toHaveText('1 of 48')
-  await expect(row.locator('[data-col="worst"]')).toContainText('−5 at 10:00')
+  await expect(row.locator('[data-col="worst"]')).toContainText('−3 at 10:00')
   await expect(row.locator('[data-col="roster"]')).toHaveText('draft')
 
   // It is on the attention list, with the exact count and a way to open it.
@@ -71,7 +72,7 @@ test('a published forecast shows up as a gap on the dashboard, and opens the que
   // Choosing the queue opens the planner on it, showing the same -5 at 10:00.
   await row.getByRole('button', { name: `Open the planner for ${queue}` }).click()
   await expect(page).toHaveURL(/\/planner/)
-  await expect(page.getByTestId(`cell-${target}-20`)).toHaveText('−5')
+  await expect(page.getByTestId(`cell-${target}-20`)).toHaveText('−3')
 })
 
 test('leads see the overview; executives and agents do not, in the screen or in the API', async ({

@@ -190,6 +190,12 @@ class ShiftAssignment(models.Model):
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="assignments")
     day = models.DateField()
     template = models.ForeignKey(ShiftTemplate, on_delete=models.PROTECT, related_name="+")
+    # The queue the shift was rostered on before it was first lent to another queue (SCH-09);
+    # null while it has never moved. The shift is BORROWED while this differs from its roster
+    # week's queue; moving it back home makes it its own again. Recorded from 4 Dec 2026 (COST-01).
+    origin_queue = models.ForeignKey(
+        Queue, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
 
     objects = ReadScopedQuerySet.as_manager()
 
@@ -203,6 +209,12 @@ class ShiftAssignment(models.Model):
 
     def __str__(self) -> str:
         return f"{self.employee_id} {self.day} {self.template_id}"
+
+    @property
+    def is_borrowed(self) -> bool:
+        return (
+            self.origin_queue_id is not None and self.origin_queue_id != self.roster_week.queue_id
+        )
 
 
 class ActivityKind(models.TextChoices):

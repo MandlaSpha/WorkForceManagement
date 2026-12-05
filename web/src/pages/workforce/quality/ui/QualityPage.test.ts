@@ -6,6 +6,7 @@ import type { QualityImportReport, QualityPerson, QualityTeam } from '@/entities
 import { uploadQuality } from '@/entities/workforce/quality'
 import { backend } from '@/test/fake-backend'
 import { openScheduling, seedScheduling } from '@/test/open-scheduling'
+import { server } from '@/test/server'
 
 vi.mock('@/entities/workforce/quality/api/quality', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -109,6 +110,19 @@ describe('quality', () => {
     expect(await screen.findByTestId('mine-average')).toHaveTextContent('85.0%')
     expect(screen.queryByTestId('team-table')).toBeNull()
     expect(screen.queryByLabelText('Quality results (.csv or .xlsx)')).toBeNull()
+  })
+
+  it('does not ask for own results for a planner, who is not on the employee list', async () => {
+    // Failure caught: a refused request on every visit, and "a planner adds you" shown to a planner.
+    const asked: string[] = []
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/quality/mine')) asked.push(request.url)
+    })
+    await openScheduling('/quality', 'planner')
+    await screen.findByTestId('team-table')
+    expect(screen.queryByRole('heading', { name: 'My results' })).toBeNull()
+    expect(asked).toEqual([])
+    server.events.removeAllListeners()
   })
 
   it('is closed to an executive', async () => {

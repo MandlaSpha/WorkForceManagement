@@ -121,7 +121,7 @@ def publish_forecast(q: Queue, required: dict[tuple[date, int], int | None]) -> 
             interval_start=datetime.combine(day, time(slot // 2, 30 * (slot % 2)), tzinfo=SAST),
             volume=1.0,
             aht_s=180.0,
-            required_raw=0,
+            required_raw=required.get((day, slot), 0),
             required=required.get((day, slot), 0),
             days_used=1,
         )

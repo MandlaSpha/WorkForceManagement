@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import { useQueues } from '@/entities/call-data'
 import { scorecardCsvUrl, useScorecard, type ScorecardItem } from '@/entities/scorecard'
 import { problemMessage } from '@/shared/api'
 import { NAV_ITEMS } from '@/shared/config'
-import { formatDayLabel } from '@/shared/lib/datetime'
+import { formatDayLabel, formatShortDay, lastCompleteDays } from '@/shared/lib/datetime'
+import { formatFixed, formatNumber } from '@/shared/lib/format'
 import IntervalChart from '@/shared/ui/IntervalChart.vue'
 import NoticeBox from '@/shared/ui/NoticeBox.vue'
 import PageHeader from '@/shared/ui/PageHeader.vue'
@@ -13,22 +15,30 @@ import StatTile from '@/shared/ui/StatTile.vue'
 const screen = NAV_ITEMS.find((item) => item.key === 'analytics')
 
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' })
-const dayBefore = (n: number) =>
-  new Date(Date.parse(today) - n * 86_400_000).toISOString().slice(0, 10)
 
+// Complete days only: the range ends yesterday, so the last day on the chart is never half-empty.
 const PRESETS = [
-  { key: '7', label: 'Last 7 days', back: 6 },
-  { key: '28', label: 'Last 28 days', back: 27 },
-  { key: '90', label: 'Last 90 days', back: 89 },
+  { key: '7', label: 'Last 7 days', days: 7 },
+  { key: '28', label: 'Last 28 days', days: 28 },
+  { key: '90', label: 'Last 90 days', days: 90 },
 ] as const
 const choice = ref<string>('28')
-const from = ref(dayBefore(27))
-const to = ref(today)
+const [firstFrom, firstTo] = lastCompleteDays(28, today)
+const from = ref(firstFrom)
+const to = ref(firstTo)
 watch(choice, (key) => {
   const preset = PRESETS.find((p) => p.key === key)
   if (!preset) return
-  from.value = dayBefore(preset.back)
-  to.value = today
+  ;[from.value, to.value] = lastCompleteDays(preset.days, today)
+})
+
+// The target line: drawn only when every queue in view has the same one, so it is never a guess.
+const queues = useQueues()
+const slTarget = computed(() => {
+  const targets = new Set((queues.data.value ?? []).map((q) => Number(q.slTargetPct)))
+  if (targets.size !== 1) return undefined
+  const value = [...targets][0]!
+  return { value, label: `Target ${formatNumber(value)}%` }
 })
 const card = useScorecard(from, to)
 
@@ -55,7 +65,6 @@ const MOVES: Record<string, { good: 'up' | 'down'; points: boolean }> = {
   offered: { good: 'up', points: false },
   forecast_accuracy: { good: 'up', points: true },
 }
-const TINTS = ['brand', 'ok', 'warn', 'danger'] as const
 
 function change(item: ScorecardItem): number | null {
   const move = MOVES[item.key]
@@ -75,10 +84,7 @@ const BASIS: Record<string, { label: string; tone: string }> = {
 /** One figure as text; the tiles also count up to it. */
 function format(item: ScorecardItem, value: number): string {
   const n = item.unit === 's' || item.unit === 'calls' || item.unit === 'half-hours' ? 0 : 1
-  const text = value.toLocaleString('en-ZA', {
-    minimumFractionDigits: n,
-    maximumFractionDigits: n,
-  })
+  const text = formatFixed(value, n)
   const withUnit = item.unit === '%' ? `${text}%` : item.unit === 'R' ? `R ${text}` : text
   return ['s', 'half-hours', 'calls'].includes(item.unit) ? `${withUnit} ${item.unit}` : withUnit
 }
@@ -103,7 +109,7 @@ const points = computed(() => {
     const iso = isoOf(t)
     const d = byDay.get(iso)
     out.push({
-      label: iso.slice(5),
+      label: formatShortDay(iso),
       bars: d ? d.offered : null,
       line: d ? d.serviceLevelPct : null,
     })
@@ -222,6 +228,9 @@ const points = computed(() => {
             summary="Calls offered each day as bars, and the service level as a line"
             bar-label="Calls offered"
             line-label="Service level (%)"
+            category-label="Day"
+            :line-max="100"
+            :line-target="slTarget"
           />
         </div>
       </section>
@@ -236,7 +245,6 @@ const points = computed(() => {
           v-for="(item, i) in items"
           :key="item.key"
           :variant="i === 0 && item.value !== null ? 'feature' : 'default'"
-          :tint="item.value === null ? undefined : TINTS[i % TINTS.length]"
           :delta="change(item) ?? undefined"
           :delta-unit="MOVES[item.key]?.points ? ' pts' : '%'"
           :delta-good-when="MOVES[item.key]?.good"

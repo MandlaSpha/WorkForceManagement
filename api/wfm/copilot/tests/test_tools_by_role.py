@@ -19,6 +19,11 @@ pytestmark = pytest.mark.django_db
 ALL_TOOLS = sorted(tools.REGISTRY)
 EXPECTED_ROLES = {
     "coverage_gaps": {Role.PLANNER, Role.ADMIN},
+    "staffing_at": {Role.PLANNER, Role.ADMIN},
+    "expected_calls": {Role.PLANNER, Role.ADMIN},
+    "forecast_accuracy": {Role.PLANNER, Role.ADMIN},
+    "service_kpis": {Role.PLANNER, Role.ADMIN, Role.EXECUTIVE},
+    "leave_overview": {Role.PLANNER, Role.ADMIN, Role.LEAD},
     "why_short": {Role.PLANNER, Role.ADMIN},
     "forecast_status": {Role.PLANNER, Role.ADMIN},
     "team_pending_leave": {Role.LEAD},
@@ -57,11 +62,10 @@ def test_no_tool_takes_a_person_or_record_id_and_none_is_about_pay() -> None:
 @pytest.mark.parametrize("name", ALL_TOOLS)
 def test_every_tool_by_every_role(name: str, role: Role, seeded: dict[str, Any]) -> None:
     user = user_of(role)
-    params: dict[str, Any] = (
-        {"day": date(2026, 5, 26)}
-        if any(p.name == "day" for p in tools.REGISTRY[name].params)
-        else {}
-    )
+    declared = {p.name for p in tools.REGISTRY[name].params}
+    params: dict[str, Any] = {"day": date(2026, 5, 26)} if "day" in declared else {}
+    if "time" in declared:
+        params["time"] = "10:00"
     if role in EXPECTED_ROLES[name]:
         result = tools.call_tool(user, name, params)
         assert result.tool == name

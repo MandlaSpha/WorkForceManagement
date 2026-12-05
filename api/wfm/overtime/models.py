@@ -25,6 +25,12 @@ class PayQuerySet(ScopedQuerySet):
         """For working out a cost on the server: whoever may see a cost, never the salary itself."""
         return self if user.role in COST_ROLES else self.none()
 
+    def for_totals(self, user: Any, roles: frozenset[Any]) -> Self:
+        """For working out TOTALS on the server (COST-01, ADR 0006): the caller names the roles it
+        allows and must return only totals that pass the disclosure control, never a salary, a
+        rate or anything about one person."""
+        return self if user.role in roles else self.none()
+
 
 class EmployeePay(models.Model):
     employee = models.OneToOneField(
@@ -58,6 +64,11 @@ class OvertimeStatus(models.TextChoices):
 
 
 class OvertimeQuerySet(ScopedQuerySet):
+    def totals_for(self, user: Any, roles: frozenset[Any]) -> Self:
+        """For a module that only ADDS UP the month's overtime (COST-01): the caller names the
+        roles it allows and never passes a request or a person on."""
+        return self if user.role in roles else self.none()
+
     def for_user(self, user: Any) -> Self:
         if user.role in ALL_SCOPE_ROLES:
             return self
@@ -162,6 +173,10 @@ class StandbyStatus(models.TextChoices):
 
 
 class StandbyQuerySet(ScopedQuerySet):
+    def totals_for(self, user: Any, roles: frozenset[Any]) -> Self:
+        """As OvertimeQuerySet.totals_for: sums only, for the roles the caller names."""
+        return self if user.role in roles else self.none()
+
     def for_user(self, user: Any) -> Self:
         if user.role in ALL_SCOPE_ROLES:
             return self

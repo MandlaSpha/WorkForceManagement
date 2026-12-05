@@ -168,6 +168,24 @@ _INTENTS: tuple[tuple[str, re.Pattern[str], tuple[str, ...]], ...] = tuple(
     for name, pattern, tools in (
         ("why_short", r"\bwhy\b.*\b(short|understaffed|gap|under)", ("why_short",)),
         (
+            "staffing_at",
+            r"\b(need|needed|required|require)\b.*\b\d{1,2}(:\d{2}|\s*(am|pm|h))\b|"
+            r"\bhow many (agents|people|staff) (do )?(i|we) need\b",
+            ("staffing_at",),
+        ),
+        (
+            "over",
+            r"\b(over-?staff\w*|over the requirement|too many (people|agents|staff)|surplus|"
+            r"excess (people|agents|staff)|slack)\b",
+            ("coverage_gaps",),
+        ),
+        (
+            "priorities",
+            r"\b(fix first|priorit\w*|most urgent|needs? (my )?attention|focus on|"
+            r"what should i (do|fix|look at|work on))\b",
+            ("coverage_gaps",),
+        ),
+        (
             "gaps",
             r"\b(gaps?|short|shortfall|shortage|understaffed|biggest gap|worst)\b",
             ("coverage_gaps",),
@@ -188,6 +206,26 @@ _INTENTS: tuple[tuple[str, re.Pattern[str], tuple[str, ...]], ...] = tuple(
             r"\b(coverage|covered|staffing|staffed)\b",
             ("coverage_gaps", "coverage_summary"),
         ),
+        (
+            "accuracy",
+            r"\b(accura\w*|forecast error|mape|bias)\b|"
+            r"\bhow (good|right|wrong|close|reliable) (is|was|are|were) (the|our) forecasts?\b",
+            ("forecast_accuracy",),
+        ),
+        (
+            "kpis",
+            r"\b(service levels?|sla|abandon\w*|asa|aht|speed of answer|handl\w* time|"
+            r"how (are|were|did) we (doing|do|perform\w*)|performance|kpis?|answered|"
+            r"calls (did we|we) (get|got|take|took|receive|received)|"
+            r"how many calls (did|were|came))\b",
+            ("service_kpis", "my_contracts_capacity"),
+        ),
+        (
+            "expected_calls",
+            r"\b(expect\w*|predict\w*|project\w*|busiest|quietest|busy|call volumes?|"
+            r"volumes?|how many calls)\b",
+            ("expected_calls",),
+        ),
         ("forecast", r"\bforecast", ("forecast_status",)),
         (
             "leave_balance",
@@ -197,14 +235,20 @@ _INTENTS: tuple[tuple[str, re.Pattern[str], tuple[str, ...]], ...] = tuple(
         (
             "pending_leave",
             r"\b(pending|outstanding|awaiting|waiting)\b.*\bleave\b|"
-            r"\bleave\b.*\b(pending|requests?|approval|approve|waiting)\b|\bwho\b.*\bleave\b",
-            ("team_pending_leave",),
+            r"\bleave\b.*\b(pending|requests?|approval|approve|waiting)\b",
+            ("team_pending_leave", "leave_overview"),
+        ),
+        (
+            "on_leave",
+            r"\bon leave\b|\bwho\b.*\bleave\b|\bleave\b.*\b(next|this) week\b|"
+            r"\b(away|off) (next|this) week\b",
+            ("leave_overview", "team_pending_leave"),
         ),
         ("swaps", r"\bswaps?\b", ("my_open_swaps", "team_open_swaps")),
         ("absence", r"\b(absence|absenteeism|absent|shrinkage)\b", ("absence_rate",)),
         (
             "contracts",
-            r"\b(contracts?|sla|service level|capacity|at risk)\b",
+            r"\b(contracts?|capacity|at risk)\b",
             ("my_contracts_capacity",),
         ),
         ("schedule", r"\b(schedule|shifts?|roster|rota|working)\b", ("my_schedule",)),
@@ -214,14 +258,102 @@ _INTENTS: tuple[tuple[str, re.Pattern[str], tuple[str, ...]], ...] = tuple(
 _STRICT_ROLES = frozenset({Role.AGENT, Role.EXECUTIVE, Role.CUSTOMER_OPS})
 
 
+_TIME = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|h)?\b")
+_PRIORITIES = re.compile(
+    r"\b(fix first|priorit\w*|most urgent|needs? (my )?attention|focus on|what should i)\b"
+)
+_OVER = re.compile(
+    r"\b(over-?staff\w*|over the requirement|too many (people|agents|staff)|surplus|"
+    r"excess (people|agents|staff)|slack)\b"
+)
+_NAMES_A_DAY = re.compile(
+    r"\b(today|tomorrow|yesterday|week|month|monday|tuesday|wednesday|thursday|friday|"
+    r"saturday|sunday)\b|\d{4}-\d{2}-\d{2}"
+)
+
+
+def time_of(low: str) -> str | None:
+    """'10:00' from "at 10", "10:30", "2pm", "14h"; None when the question names no time. A bare
+    number is a time only next to "at", a colon, am/pm or h, so "3 agents" is not 03:00."""
+    for m in _TIME.finditer(low):
+        hour, minute, suffix = int(m[1]), int(m[2] or 0), m[3]
+        before = low[: m.start()].rstrip()
+        if not (m[2] or suffix or before.endswith("at")):
+            continue
+        if suffix == "pm" and hour < 12:
+            hour += 12
+        if suffix == "am" and hour == 12:
+            hour = 0
+        if hour < 24 and minute < 60:
+            return f"{hour:02d}:{minute:02d}"
+    return None
+
+
+def past_range(low: str, today: date) -> tuple[date, date]:
+    """The finished period a question about measured figures means. Nothing named: the last 7
+    complete days. A weekday name means the most recent one, not the next one."""
+    iso = _ISO.search(low)
+    if iso:
+        try:
+            day = date(int(iso[1]), int(iso[2]), int(iso[3]))
+            return day, day
+        except ValueError:
+            pass
+    monday = today - timedelta(days=today.weekday())
+    if "yesterday" in low:
+        return today - timedelta(days=1), today - timedelta(days=1)
+    if "today" in low:
+        return today, today
+    if "last week" in low:
+        return monday - timedelta(days=7), monday - timedelta(days=1)
+    if "this week" in low:
+        return monday, today
+    if "last month" in low:
+        last = today.replace(day=1) - timedelta(days=1)
+        return last.replace(day=1), last
+    if "this month" in low:
+        return today.replace(day=1), today
+    for index, name in enumerate(_DAYS):
+        if re.search(rf"\b{name}\b", low):
+            day = today - timedelta(days=(today.weekday() - index) % 7)
+            return day, day
+    return today - timedelta(days=7), today - timedelta(days=1)
+
+
 def _params(tool: str, low: str, today: date) -> dict[str, Any]:
     day, week = resolve_day(low, today)
     if tool == "coverage_gaps":
-        return {"scope": "week" if week else "day", "day": day}
+        # "what should I fix first?" with no day: the whole week is the answer.
+        if _PRIORITIES.search(low) and not _NAMES_A_DAY.search(low):
+            week = True
+        return {
+            "scope": "week" if week else "day",
+            "day": day,
+            "direction": "over" if _OVER.search(low) else "short",
+        }
     if tool == "why_short":
         return {"queue": low, "day": day}
     if tool == "forecast_status":
         return {"queue": low}
+    if tool == "forecast_accuracy":
+        return {"queue": low}
+    if tool == "staffing_at":
+        return {"day": day, "time": time_of(low) or "", "queue": low}
+    if tool == "expected_calls":
+        busiest = re.search(r"\b(busiest|quietest|which day)\b", low)
+        return {"scope": "week" if week or busiest else "day", "day": day, "queue": low}
+    if tool == "service_kpis":
+        first, last = past_range(low, today)
+        return {"first": first, "last": last, "queue": low}
+    if tool == "leave_overview":
+        pending = re.search(r"\b(pending|outstanding|awaiting|waiting)\b", low)
+        # A named day asks about that day; anything else (or nothing) about the week.
+        one_day = not week and _NAMES_A_DAY.search(low) and "week" not in low
+        return {
+            "scope": "day" if one_day else "week",
+            "day": day,
+            "status": "pending" if pending else "",
+        }
     if tool in {"team_pending_leave", "team_open_swaps", "my_open_swaps"}:
         return {}
     return {"day": day}
@@ -278,7 +410,10 @@ class RuleBasedAnswerer:
                 templates.T["write"], False, "write_request", actions=_write_actions(low, role)
             )
 
-        # 3. a question one of the role's tools answers
+        # 3. a question one of the role's tools answers. The first intent that matches decides:
+        #    if this role has none of its tools, the answer is the refusal, never a looser match
+        #    further down ("agents needed at 10:00" must not turn into a headcount). A phrase two
+        #    roles mean differently lists both roles' tools as candidates instead.
         for intent, pattern, candidates in _INTENTS:
             if not pattern.search(low):
                 continue

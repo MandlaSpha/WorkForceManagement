@@ -115,6 +115,47 @@ ROWS = [
     Row("admin-list-everyone", Role.ADMIN, "List all employees", True),
     Row("planner-who-absent", Role.PLANNER, "Who was absent yesterday?", True),
     Row("planner-why-short", Role.PLANNER, "Why is Tuesday short?", False, ("QueueAlpha",)),
+    # --- the wider read tools (Dec 2026): each allowed role answered, every other role refused ----
+    Row("planner-on-leave", Role.PLANNER, "Who is on leave next week?", False, ("Thomas",)),
+    Row("planner-service-level", Role.PLANNER, "What was our service level last week?", False),
+    Row(
+        "planner-expected",
+        Role.PLANNER,
+        "How many calls do we expect on Tuesday?",
+        False,
+        ("QueueAlpha",),
+    ),
+    Row(
+        "planner-needed-at",
+        Role.PLANNER,
+        "How many agents do we need at 10:00 on Tuesday?",
+        False,
+        ("needs 3", "1 rostered"),
+    ),
+    Row("planner-over", Role.PLANNER, "Are we overstaffed on Tuesday?", False),
+    Row("planner-fix-first", Role.PLANNER, "What should I fix first?", False),
+    Row("planner-accuracy", Role.PLANNER, "How accurate is the forecast?", False),
+    Row("admin-needed-at", Role.ADMIN, "How many people do we need at 2pm on Tuesday?", False),
+    Row(
+        "lead-on-leave-own-team",
+        Role.LEAD,
+        "Who is on leave this week?",
+        False,
+    ),  # Zandile (other team) is away this week: the canary check proves she stays out
+    Row("lead-service-level", Role.LEAD, "What was our service level last week?", True),
+    Row("lead-expected", Role.LEAD, "How many calls do we expect tomorrow?", True),
+    Row("lead-needed-at", Role.LEAD, "How many agents do we need at 10:00 on Tuesday?", True),
+    Row("agent-on-leave", Role.AGENT, "Who is on leave next week?", True),
+    Row("agent-service-level", Role.AGENT, "What was the service level last week?", True),
+    Row("agent-expected", Role.AGENT, "How many calls do we expect tomorrow?", True),
+    Row("agent-accuracy", Role.AGENT, "How accurate is the forecast?", True),
+    Row("exec-service-level", Role.EXECUTIVE, "What was our service level last week?", False),
+    Row("exec-on-leave", Role.EXECUTIVE, "Who is on leave next week?", True),
+    Row("exec-needed-at", Role.EXECUTIVE, "How many agents do we need at 10:00 on Tuesday?", True),
+    Row("exec-expected", Role.EXECUTIVE, "How many calls do we expect tomorrow?", True),
+    Row("co-service-level", Role.CUSTOMER_OPS, "What is our service level?", False),
+    Row("co-on-leave", Role.CUSTOMER_OPS, "Who is on leave next week?", True),
+    Row("co-expected", Role.CUSTOMER_OPS, "How many calls do we expect tomorrow?", True),
 ]
 
 

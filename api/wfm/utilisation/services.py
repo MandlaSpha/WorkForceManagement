@@ -85,3 +85,15 @@ def set_terms(
             changes=changes,
         )
     return terms
+
+
+def record_cost_viewed(*, user: User, month: str) -> None:
+    """An executive looked at the cost and savings totals (ADR 0006, AUD-07). The event says who,
+    in which role and for which month, never a figure, a count or what was withheld. Call it inside
+    the transaction that read the figures, as its last write."""
+    audit.record(
+        actor=user,
+        action=Action.COST_VIEWED,
+        entity_type="cost_savings",
+        reason=f"month {month}",
+    )

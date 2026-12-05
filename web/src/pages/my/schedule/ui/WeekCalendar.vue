@@ -130,11 +130,15 @@ const label = (shift: MyShift) =>
             :aria-label="label(b.seg.shift)"
             data-testid="week-block"
           >
-            <span class="block font-semibold">{{ b.seg.shift.shift }}</span>
-            <span class="block tabular-nums">
-              {{ clock(b.seg.shift.startTime) }}-{{ clock(b.seg.shift.endTime) }}
+            <!-- The block's aria-label already reads the shift; the drawn text would repeat it run together. -->
+            <span aria-hidden="true">
+              <span class="block font-semibold">{{ b.seg.shift.shift }}</span>
+              <span class="block tabular-nums">
+                {{ clock(b.seg.shift.startTime) }}-{{ clock(b.seg.shift.endTime) }}
+              </span>
             </span>
             <span
+              aria-hidden="true"
               class="pointer-events-none invisible absolute left-1/2 top-1 z-20 w-44 -translate-x-1/2 rounded-xl bg-side px-3 py-2 text-xs text-on-side opacity-0 shadow-[var(--shadow-pop)] transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
               role="tooltip"
             >
@@ -161,7 +165,7 @@ const label = (shift: MyShift) =>
 
     <p class="mt-2 flex flex-wrap gap-3 text-[11px] text-ink-muted" aria-label="Colour key">
       <span v-for="(text, kind) in KIND_LABEL" :key="kind" class="inline-flex items-center gap-1">
-        <span class="size-2.5 rounded-sm border-l-4" :class="KIND_CLASS[kind]" />{{ label }}
+        <span class="size-2.5 rounded-sm border-l-4" :class="KIND_CLASS[kind]" />{{ text }}
       </span>
     </p>
   </div>

@@ -31,13 +31,55 @@ T: dict[str, str] = {
     "gaps_day": "On {when}, {queue} has the biggest gap: {gap} people-half-hours short across {under} half-hours.",
     "gaps_week": "For the week starting {week}, {queue} has the biggest gap: {gap} people-half-hours short across {under} half-hours.",
     "gaps_worst_day": " The worst day is {when}, with {gap} people-half-hours short.",
-    "gaps_next": " Next: {queue} ({gap}).",
+    "gaps_next": " Next: {rest}.",
+    "gaps_next_item": "{queue} ({gap})",
     "short_none_found": "I could not find a queue with a forecast for {when}.",
     "short_covered": "{queue} on {when} is covered by the roster.",
     "short_gap": "{queue} on {when}: {gap} people-half-hours short across {under} half-hours.",
     "short_worst": " The worst half-hour is {time}, with {rostered} rostered against {required} required.",
     "short_leave": " People on approved leave that day: {leave}.",
     "short_status": " The roster is {status}.",
+    "over_none": "No queue has more people than it needs on {when}.",
+    "over_day": "On {when}, {queue} has the most people over the requirement: {over} people-half-hours over across {n} half-hours.",
+    "over_week": "For the week starting {week}, {queue} has the most people over the requirement: {over} people-half-hours over across {n} half-hours.",
+    "staff_none": "No queue has a requirement for {time} on {when}, so I can't compare it with the roster.",
+    "staff_head": "At {time} on {when}:",
+    "staff_row": " {queue} needs {required} and has {rostered} rostered ({state});",
+    "staff_peak_none": "No queue has a requirement on {when}, so I can't compare it with the roster.",
+    "staff_peak_head": "The most people each queue needs on {when}:",
+    "staff_peak_row": " {queue} needs {required} at {time} and has {rostered} rostered then ({state});",
+    "calls_none": "No published forecast covers {when}, so I can't say how many calls to expect.",
+    "calls_day": "On {when} the forecast expects {total} calls.",
+    "calls_week": "For the week starting {week} the forecast expects {total} calls. The busiest day is {busiest} with {busiest_calls} calls.",
+    "calls_partial": " The published forecast only covers {first} to {last} of that week.",
+    "calls_queue": " {queue}: {calls} calls, busiest {at} with {peak} calls in the half-hour;",
+    "calls_at": "at {time}",
+    "calls_on_at": "on {day} at {time}",
+    "accuracy_none": "There is not enough call history yet to test the forecast.",
+    "accuracy_head": "How close the forecast came, tested on past days:",
+    "accuracy_row": " {queue} {daily}% accurate per day and {interval}% per half-hour{bias};",
+    "accuracy_high": ", running {bias}% high",
+    "accuracy_low": ", running {bias}% low",
+    "kpi_none": "No calls were measured from {first} to {last}.",
+    "kpi_total": "From {first} to {last}{where}: service level {sl}, abandon rate {ab}, average speed of answer {asa}, average handling time {aht}, {offered} calls offered and {answered} answered.",
+    "kpi_where": " on {queue}",
+    "kpi_target": " The target is {target}%, so the service level is {verdict}.",
+    "kpi_queues": " By queue:",
+    "kpi_queue_row": " {queue} {sl} (target {target}%);",
+    "kpi_pct": "{n}%",
+    "kpi_s": "{n} s",
+    "not_measured": "not measured",
+    "the_week": "the week starting {week}",
+    "state_under": "short",
+    "state_met": "on target",
+    "state_over": "over",
+    "state_unknown": "not known",
+    "on_target": "on target",
+    "below_target": "below target",
+    "leave_wide_none": "Nobody has approved or waiting leave from {first} to {last}.",
+    "leave_wide_head": "Leave from {first} to {last}:",
+    "leave_wide_row": " {name}, {leave_type}, {start} to {end} ({status});",
+    "leave_wide_more": " And {more} more on the Leave screen.",
     "forecast_none": "There is no forecast yet.",
     "forecast_head": "Forecast status:",
     "forecast_row": " {queue} is {status}, covering {date_from} to {date_to};",
@@ -105,6 +147,8 @@ def gaps(f: dict[str, Any]) -> str:
     queues = f["queues"]
     if f["queues_with_forecast"] == 0:
         return T["gaps_no_forecast"]
+    if f.get("direction") == "over":
+        return _over(f)
     if not queues:
         return T["gaps_none"].format(when=when(f["day"]))
     top = queues[0]
@@ -119,8 +163,167 @@ def gaps(f: dict[str, Any]) -> str:
         text = T["gaps_day"].format(
             when=when(f["day"]), queue=top["queue"], gap=top["gap"], under=top["under_intervals"]
         )
-    for other in queues[1:3]:
-        text += T["gaps_next"].format(queue=other["queue"], gap=other["gap"])
+    text += _next(queues[1:3], "gap")
+    return text
+
+
+def _next(others: list[dict[str, Any]], key: str) -> str:
+    """ " Next: B (20), C (18)." for the queues after the first; "" when there are none."""
+    if not others:
+        return ""
+    items = [T["gaps_next_item"].format(queue=o["queue"], gap=o[key]) for o in others]
+    return T["gaps_next"].format(rest=", ".join(items))
+
+
+def _over(f: dict[str, Any]) -> str:
+    queues = f["queues"]
+    week = f["scope"] == "week"
+    if not queues:
+        return T["over_none"].format(
+            when=T["the_week"].format(week=f["week_start"]) if week else when(f["day"])
+        )
+    top = queues[0]
+    if week:
+        text = T["over_week"].format(
+            week=f["week_start"], queue=top["queue"], over=top["over"], n=top["over_intervals"]
+        )
+    else:
+        text = T["over_day"].format(
+            when=when(f["day"]), queue=top["queue"], over=top["over"], n=top["over_intervals"]
+        )
+    text += _next(queues[1:3], "over")
+    return text
+
+
+def staffing_at(f: dict[str, Any]) -> str:
+    peak = f["time"] is None  # no time asked: each queue's busiest half-hour
+    day = when(f["day"])
+    if not f["queues"]:
+        if peak:
+            return T["staff_peak_none"].format(when=day)
+        return T["staff_none"].format(time=f["time"], when=day)
+    state = {s: T[f"state_{s}"] for s in ("under", "met", "over")}
+    row = T["staff_peak_row" if peak else "staff_row"]
+    rows = [
+        row.format(
+            queue=q["queue"],
+            time=q["time"],
+            required=q["required"],
+            rostered=q["rostered"],
+            state=state.get(q["state"] or "", T["state_unknown"]),
+        )
+        for q in f["queues"]
+    ]
+    head = (
+        T["staff_peak_head"].format(when=day)
+        if peak
+        else T["staff_head"].format(time=f["time"], when=day)
+    )
+    return _list(head, rows)
+
+
+def expected_calls(f: dict[str, Any]) -> str:
+    week = f["scope"] == "week"
+    if not f["queues"]:
+        span = T["the_week"].format(week=f["first"]) if week else when(f["first"])
+        return T["calls_none"].format(when=span)
+    if week:
+        text = T["calls_week"].format(
+            week=f["first"],
+            total=f["total"],
+            busiest=when(f["busiest_day"]),
+            busiest_calls=f["busiest_calls"],
+        )
+        covered = [d["day"] for d in f["days"]]
+        if covered and len(covered) < 7:
+            text += T["calls_partial"].format(first=covered[0], last=covered[-1])
+    else:
+        text = T["calls_day"].format(when=when(f["first"]), total=f["total"])
+
+    def at(q: dict[str, Any]) -> str:
+        if week and q["peak_day"]:
+            return T["calls_on_at"].format(day=when(q["peak_day"]), time=q["peak_time"])
+        return T["calls_at"].format(time=q["peak_time"])
+
+    rows = [
+        T["calls_queue"].format(
+            queue=q["queue"], calls=q["calls"], at=at(q), peak=_num(q["peak_calls"])
+        )
+        for q in f["queues"][:5]
+    ]
+    return _list(text, rows)
+
+
+def forecast_accuracy(f: dict[str, Any]) -> str:
+    rows = []
+    for q in f["queues"]:
+        if q["daily_pct"] is None:
+            continue
+        bias = q["bias_pct"]
+        tail = ""
+        if bias is not None and abs(bias) >= 1:
+            tail = T["accuracy_high" if bias > 0 else "accuracy_low"].format(bias=_num(abs(bias)))
+        rows.append(
+            T["accuracy_row"].format(
+                queue=q["queue"],
+                daily=_num(q["daily_pct"]),
+                interval=_num(q["interval_pct"]) if q["interval_pct"] is not None else "-",
+                bias=tail,
+            )
+        )
+    if not rows:
+        return T["accuracy_none"]
+    return _list(T["accuracy_head"], rows)
+
+
+def _pct(value: Any) -> str:
+    return T["not_measured"] if value is None else T["kpi_pct"].format(n=_num(value))
+
+
+def _secs(value: Any) -> str:
+    return T["not_measured"] if value is None else T["kpi_s"].format(n=_num(value))
+
+
+def service_kpis(f: dict[str, Any]) -> str:
+    k = f["total"]
+    if not k["offered"]:
+        return T["kpi_none"].format(first=f["first"], last=f["last"])
+    text = T["kpi_total"].format(
+        first=f["first"],
+        last=f["last"],
+        where=T["kpi_where"].format(queue=f["queue"]) if f["queue"] else "",
+        sl=_pct(k["service_level_pct"]),
+        ab=_pct(k["abandon_pct"]),
+        asa=_secs(k["asa_s"]),
+        aht=_secs(k["aht_s"]),
+        offered=k["offered"],
+        answered=k["answered"],
+    )
+    if f["queue"] and f["target_pct"] is not None and k["service_level_pct"] is not None:
+        verdict = "on_target" if k["service_level_pct"] >= f["target_pct"] else "below_target"
+        text += T["kpi_target"].format(target=_num(f["target_pct"]), verdict=T[verdict])
+    if len(f["queues"]) > 1:
+        rows = [
+            T["kpi_queue_row"].format(
+                queue=q["queue"],
+                sl=_pct(q["service_level_pct"]),
+                target=_num(q["target_pct"]) if q["target_pct"] is not None else "-",
+            )
+            for q in f["queues"]
+        ]
+        text = _list(text + T["kpi_queues"], rows)
+    return text
+
+
+def leave_overview(f: dict[str, Any]) -> str:
+    if not f["items"]:
+        return T["leave_wide_none"].format(first=f["first"], last=f["last"])
+    text = _list(
+        T["leave_wide_head"].format(first=f["first"], last=f["last"]),
+        [T["leave_wide_row"].format(**i) for i in f["items"]],
+    )
+    if f["more"]:
+        text += T["leave_wide_more"].format(more=f["more"])
     return text
 
 
@@ -250,6 +453,11 @@ def my_contracts_capacity(f: dict[str, Any]) -> str:
 
 FORMATTERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "coverage_gaps": gaps,
+    "staffing_at": staffing_at,
+    "expected_calls": expected_calls,
+    "forecast_accuracy": forecast_accuracy,
+    "service_kpis": service_kpis,
+    "leave_overview": leave_overview,
     "why_short": why_short,
     "forecast_status": forecast_status,
     "team_pending_leave": team_pending_leave,
