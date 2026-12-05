@@ -15,13 +15,18 @@ What a presenter gets to talk about (see docs/08-WALKTHROUGH.md):
 - Leave in every state: approved and already applied to the roster, waiting with a visible effect
   on coverage, rejected, cancelled, and taken in the past.
 - A service desk with open, overdue and closed tickets in two pools.
+- Money and people planning: salaries on file for the Support floor, a standby allowance and a
+  month's overtime budget; overtime in every state (approved and reconciled, approved, waiting,
+  turned down); standby days with a call-out; a hiring plan; a backup team per queue; and enough
+  overtime and sick leave in the last four weeks that the Wellbeing screen has prompts.
 
 Reliable as a trial tenant: a first run is all or nothing (one transaction, so a failure leaves
 the database as it was and the command can simply be run again). Running it again on a database
 that already has the demo brings the demo up to today instead: call history up to yesterday,
 a forecast reaching the rostered weeks, rosters for this week and the next two, and this week and
-next published. It only adds, never deletes or edits what a presenter changed, and does nothing
-when the demo is already current. Leave, swaps and tickets are not topped up.
+next published; the money and people-planning set above is added if a demo does not have it yet.
+It only adds, never deletes or edits what a presenter changed, and does nothing when the demo is
+already current. Leave, swaps and tickets are not topped up.
 """
 
 from __future__ import annotations
@@ -44,15 +49,22 @@ from django.utils import timezone
 from wfm.accounts.models import User
 from wfm.audit import services as audit
 from wfm.audit.models import ActorType
+from wfm.capacity import hiring_services
+from wfm.capacity.models import HiringPlan
+from wfm.continuity import services as continuity_services
+from wfm.continuity.models import BackupTeam
 from wfm.contracts import services as contract_services
 from wfm.core.errors import ApiError
 from wfm.devtools.demo_history import SHAPES, build_history
 from wfm.forecasting import event_services
 from wfm.forecasting import services as forecast_services
 from wfm.forecasting.models import ForecastInterval, ForecastStatus, ForecastVersion
+from wfm.overtime import reconcile_services, standby_services
+from wfm.overtime import services as overtime_services
+from wfm.overtime.models import EmployeePay, OvertimeRequest, StandbyShift
 from wfm.people import availability_services, swap_services
 from wfm.people import services as leave_services
-from wfm.people.models import LeaveType
+from wfm.people.models import LeaveRequest, LeaveStatus, LeaveType
 from wfm.scheduling import roster_services
 from wfm.scheduling import services as scheduling_services
 from wfm.scheduling.models import (
@@ -63,6 +75,7 @@ from wfm.scheduling.models import (
     RosterWeek,
     ShiftAssignment,
     ShiftTemplate,
+    WorkMode,
 )
 from wfm.scheduling.services import SkillInput
 from wfm.servicedesk.models import ServicePool, WorkItem
@@ -210,6 +223,8 @@ class Command(BaseCommand):
         self._swaps(cast, queues["Service Desk"], today)
         self.stdout.write("Shift swaps in every state.")
         self._service_desk(today, zone)
+        self.extras(cast, queues, staff, today)
+        self.stdout.write("Overtime, standby, hiring plan, backup teams and wellbeing.")
         audit.record(
             actor=None,
             action="system.seed_demo_data",
@@ -232,10 +247,12 @@ class Command(BaseCommand):
         rows = self._top_up_history(queues, today, zone)
         forecasts = self._top_up_forecasts(cast, queues, week0)
         weeks = self._top_up_rosters(cast, queues, week0, zone)
-        if not (rows or forecasts or weeks):
+        extras = self.extras(cast, queues, self._existing_staff(queues), today)
+        if not (rows or forecasts or weeks or extras):
             return False
         self.stdout.write(
-            f"Added {rows} half-hours of history, {forecasts} forecasts, {weeks} roster weeks."
+            f"Added {rows} half-hours of history, {forecasts} forecasts, {weeks} roster weeks"
+            + (f", and {', '.join(extras)}." if extras else ".")
         )
         audit.record(  # last write of the transaction
             actor=None,
@@ -640,6 +657,188 @@ class Command(BaseCommand):
             back -= timedelta(days=1)
         taken = ask(people[5], "sick", back, back + timedelta(days=1))
         leave_services.decide(user=cast.planner, request_id=taken.pk, approve=True)
+
+    # --- money, people planning and wellbeing --------------------------------------------------
+
+    def extras(
+        self, cast: Cast, queues: dict[str, Queue], staff: dict[str, list[Employee]], today: date
+    ) -> list[str]:
+        """Each part only when the demo has none of it yet, so a presenter's own entries are never
+        touched and running it twice adds nothing. Returns what was added."""
+        rng = random.Random(20261205)
+        floor = staff["Service Desk"]
+        added: list[str] = []
+        if not EmployeePay.objects.exists():
+            for person in floor[:16]:
+                overtime_services.set_pay(
+                    user=cast.admin,
+                    employee_id=person.pk,
+                    monthly_salary=Decimal(rng.randrange(14_000, 26_001, 500)),
+                    works_sundays=False,
+                )
+            reconcile_services.set_standby_allowance(user=cast.admin, amount=Decimal("150"))
+            reconcile_services.set_budget(
+                user=cast.admin, month=today.replace(day=1), amount=Decimal("60000")
+            )
+            added.append("pay and budget")
+        if not OvertimeRequest.objects.exists():
+            self._overtime(cast, floor, today)
+            # With the overtime, once: a spell of sick leave, so Wellbeing has both kinds of prompt.
+            self._sick_spell(cast, floor, today)
+            added.append("overtime and a sick spell")
+        if not StandbyShift.objects.exists():
+            self._standby(cast, staff["Night Desk"] or floor, today)
+            added.append("standby")
+        if not HiringPlan.objects.exists():
+            hiring_services.create(
+                user=cast.planner,
+                name="Seasonal peak 2027",
+                start_month=today.replace(day=1),
+                incumbents=Decimal(len(floor)),
+                attrition_pct=Decimal("1.5"),
+                ramp=[0.25, 0.5, 0.75, 1.0],
+                required=[
+                    round(len(floor) * f, 1)
+                    for f in (1, 1, 1.04, 1.1, 1.2, 1.35, 1.45, 1.45, 1.33, 1.15, 1.04, 1)
+                ],
+                cost_per_person=Decimal("22000"),
+            )
+            added.append("a hiring plan")
+        if not BackupTeam.objects.exists():
+            self._backup_teams(cast, queues, staff)
+            added.append("backup teams")
+        return added
+
+    def _past_weekdays(self, today: date, back_from: int, back_to: int) -> list[date]:
+        days = [today - timedelta(days=n) for n in range(back_from, back_to + 1)]
+        return [d for d in days if d.weekday() < 5]
+
+    def _overtime(self, cast: Cast, floor: Sequence[Employee], today: date) -> None:
+        """Two people with overtime on four or more days in the last four weeks (the Wellbeing
+        screen flags that), some of it reconciled with the time actually worked; one approved
+        span still to come, two waiting for a decision and one turned down."""
+
+        def ask(person: Employee, day: date, start: str, end: str, reason: str) -> Any:
+            try:
+                return overtime_services.request_overtime(
+                    user=cast.planner,
+                    employee_id=person.pk,
+                    day=day,
+                    start_time=time.fromisoformat(start),
+                    end_time=time.fromisoformat(end),
+                    reason=reason,
+                )
+            except ApiError:
+                return None  # that day breaks a rule for this person; the demo skips it
+
+        busy = list(floor[:2])
+        for person in busy:
+            done = 0
+            for day in self._past_weekdays(today, 3, 27):
+                made = ask(person, day, "18:00", "20:00", "Month-end backlog")
+                if made is None:
+                    continue
+                overtime_services.decide(user=cast.planner, request_id=made.pk, approve=True)
+                if done % 2 == 0:
+                    reconcile_services.record_worked(
+                        user=cast.planner, request_id=made.pk, worked_minutes=105
+                    )
+                done += 1
+                if done == 5:
+                    break
+        ahead = today + timedelta(days=(4 - today.weekday()) % 7 + 7)  # next week's Friday
+        others = list(floor[2:6])
+        if len(others) < 4:
+            return
+        made = ask(others[0], ahead, "18:00", "21:00", "Campaign launch")
+        if made is not None:
+            overtime_services.decide(user=cast.planner, request_id=made.pk, approve=True)
+        ask(others[1], ahead, "18:00", "20:00", "Campaign launch")
+        ask(others[2], ahead + timedelta(days=1), "08:00", "12:00", "Saturday catch-up")
+        refused = ask(others[3], ahead + timedelta(days=1), "08:00", "14:00", "Saturday catch-up")
+        if refused is not None:
+            overtime_services.decide(user=cast.planner, request_id=refused.pk, approve=False)
+
+    def _standby(self, cast: Cast, people: Sequence[Employee], today: date) -> None:
+        """Weekend standby for the night team: last weekend (one call-out recorded) and the next
+        two weekends booked."""
+        saturday = today - timedelta(days=(today.weekday() - 5) % 7 or 7)
+        days = [saturday, saturday + timedelta(days=1)]
+        days += [saturday + timedelta(days=7 * w + d) for w in (1, 2) for d in (0, 1)]
+        for n, day in enumerate(days):
+            person = people[n % len(people)]
+            try:
+                booked = standby_services.book(user=cast.planner, employee_id=person.pk, day=day)
+            except ApiError:
+                continue
+            if n == 0 and day < today:
+                standby_services.record_call_out(
+                    user=cast.planner, standby_id=booked.pk, minutes=90
+                )
+
+    def _backup_teams(
+        self, cast: Cast, queues: dict[str, Queue], staff: dict[str, list[Employee]]
+    ) -> None:
+        """For each queue, a backup team of people from the other queues, so the Continuity
+        screen can show who could cover a failed site."""
+        for name, queue in queues.items():
+            team = continuity_services.create_team(
+                user=cast.planner, queue_id=queue.pk, name=f"{name} backup"
+            )
+            helpers = [p for other, people in staff.items() if other != name for p in people[:3]]
+            for n, person in enumerate(helpers[:4]):
+                if n < 2:
+                    self._hybrid(cast, person)  # can work from home, so can cover a failed site
+                continuity_services.add_member(
+                    user=cast.planner, team_id=team.pk, employee_id=person.pk
+                )
+
+    def _hybrid(self, cast: Cast, person: Employee) -> None:
+        """Make a demo person hybrid through the normal change, keeping everything else."""
+        person.refresh_from_db()
+        if person.work_mode != WorkMode.OFFICE:
+            return
+        scheduling_services.update_employee(
+            user=cast.planner,
+            employee_id=person.pk,
+            emp_no=person.emp_no,
+            name=person.name,
+            contract_type=person.contract_type,
+            work_mode=WorkMode.HYBRID,
+            weekly_hours=None if person.weekly_hours_is_default else person.weekly_hours,
+            start_date=person.start_date,
+            end_date=person.end_date,
+            skills=[SkillInput(k.queue_id, k.level) for k in person.skills.all()],
+        )
+
+    def _sick_spell(self, cast: Cast, floor: Sequence[Employee], today: date) -> bool:
+        """Three days off sick two to three weeks ago for one person on the lead's team, which
+        the Wellbeing screen shows as rising unplanned absence."""
+        kinds = {t.code: t.pk for t in LeaveType.objects.all()}
+        team = [
+            p for p in floor if p.manager_id and p.manager and p.manager.user_id == cast.lead.pk
+        ]
+        days = self._past_weekdays(today, 14, 24)
+        for person in team[2:] or team:
+            for i in range(len(days) - 2):
+                first, last = days[i + 2], days[i]  # days run newest first
+                if (last - first).days != 2:
+                    continue  # three weekdays in a row
+                try:
+                    taken = leave_services.apply(
+                        user=cast.planner,
+                        leave_type_id=kinds["sick"],
+                        start=first,
+                        end=last,
+                        employee_id=person.pk,
+                    )
+                except ApiError:
+                    continue
+                leave_services.decide(user=cast.planner, request_id=taken.pk, approve=True)
+                return LeaveRequest.objects.filter(
+                    pk=taken.pk, status=LeaveStatus.APPROVED
+                ).exists()
+        return False
 
     # --- customers and contracts -----------------------------------------------------------------
 

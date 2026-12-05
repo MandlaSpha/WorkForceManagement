@@ -297,3 +297,44 @@ def test_each_lead_has_swap_work_from_their_own_team(seeded: None) -> None:
     for swap in waiting:
         decider = swap.from_employee.manager
         assert decider is not None, "a waiting swap must have a lead who can decide it"
+
+
+def test_money_and_people_planning_screens_have_something_to_show(seeded: None) -> None:
+    # Failure caught: Overtime, standby, the payroll file, Hiring plan, Continuity and Wellbeing
+    # opening empty in a client demo.
+    from wfm.accounts.models import User
+    from wfm.capacity.models import HiringPlan
+    from wfm.continuity.models import BackupMember, BackupTeam
+    from wfm.overtime.models import EmployeePay, OvertimeRequest, OvertimeStatus, StandbyShift
+    from wfm.skills.wellbeing_selectors import prompts
+
+    assert EmployeePay.objects.count() >= 10
+    states = set(OvertimeRequest.objects.values_list("status", flat=True))
+    assert {OvertimeStatus.APPROVED, OvertimeStatus.PENDING, OvertimeStatus.REJECTED} <= states
+    assert OvertimeRequest.objects.filter(worked_minutes__isnull=False).exists()  # reconciled
+    assert StandbyShift.objects.count() >= 4
+    assert StandbyShift.objects.filter(call_out_minutes__gt=0).exists()
+    assert HiringPlan.objects.count() == 1
+    assert BackupTeam.objects.count() == Queue.objects.count()
+    assert BackupMember.objects.count() >= Queue.objects.count()
+    # Some backups can work away from the office, so a failed site is partly covered.
+    assert BackupMember.objects.filter(employee__work_mode="hybrid").count() >= Queue.objects.count()
+    planner = User.objects.get(username="planner")
+    codes = {f.code for p in prompts(planner, today=timezone.localdate()) for f in p.flags}
+    assert {"repeated_overtime", "rising_absence"} <= codes
+
+
+def test_an_older_demo_gets_the_money_and_planning_set_on_its_next_run(seeded: None) -> None:
+    # Failure caught: a demo seeded before these screens existed staying empty for ever.
+    from wfm.capacity.models import HiringPlan
+    from wfm.continuity.models import BackupTeam
+
+    HiringPlan.objects.all().delete()
+    BackupTeam.objects.all().delete()
+    command = SeedCommand(stdout=StringIO())
+    assert command.roll_forward(command._cast(), timezone.localdate(), ZoneInfo(settings.TIME_ZONE))
+    assert HiringPlan.objects.count() == 1
+    assert BackupTeam.objects.count() == Queue.objects.count()
+    assert not command.roll_forward(
+        command._cast(), timezone.localdate(), ZoneInfo(settings.TIME_ZONE)
+    )
