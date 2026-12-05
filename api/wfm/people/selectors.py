@@ -101,9 +101,13 @@ def impact(user: User, leave: LeaveRequest) -> rules.Impact:
     slots: list[rules.Slot] = []
     for assignment in assignments:
         queue_id = assignment.roster_week.queue_id
-        for day, slot in shift_slots(
+        cells = shift_slots(
             assignment.day, assignment.template.start_time, assignment.template.end_time
-        ):
+        )
+        if leave.half:  # only the half they are away leaves the queue
+            offset, count = rules.half_of_shift(len(cells), leave.half == "pm")
+            cells = cells[offset : offset + count]
+        for day, slot in cells:
             monday = day - timedelta(days=day.weekday())
             if (queue_id, monday) not in plans:
                 plans[(queue_id, monday)] = week_plan(user, queue_id, monday).cells

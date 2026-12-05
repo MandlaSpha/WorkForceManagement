@@ -21,8 +21,14 @@ export const STATUS_TONE: Record<string, string> = {
   cancelled: 'bg-surface-muted text-ink-muted',
 }
 
-/** "1 day", "6 days". */
-export function formatDays(days: number): string {
+export const HALF_LABEL: Record<string, string> = {
+  am: 'first half of the shift',
+  pm: 'second half of the shift',
+}
+
+/** "1 day", "6 days", or "half a day (first half of the shift)" when `half` is "am" or "pm". */
+export function formatDays(days: number, half = ''): string {
+  if (half) return `half a day (${HALF_LABEL[half] ?? half})`
   return `${days} ${days === 1 ? 'day' : 'days'}`
 }
 

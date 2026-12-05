@@ -12,17 +12,24 @@ from django.db import transaction
 from django.db.models.functions import Now
 from django.utils import timezone
 from wfm_engine import leave as rules
+from wfm_engine.roster import shift_slots
 
 from wfm.accounts.models import User
 from wfm.audit import services as audit
 from wfm.audit.models import Action
 from wfm.core.errors import ApiError, not_found
 from wfm.notifications import services as notifications
-from wfm.scheduling.models import Employee, RosterWeek, ShiftAssignment
+from wfm.scheduling.models import (
+    ActivityKind,
+    Employee,
+    RosterWeek,
+    ShiftActivity,
+    ShiftAssignment,
+)
 
 from . import rules_services, selectors
 from .calendar import public_holidays
-from .models import LeaveRequest, LeaveStatus, LeaveType
+from .models import LeaveHalf, LeaveRequest, LeaveStatus, LeaveType
 from .policy import APPROVE_ROLES, ON_BEHALF_ROLES
 
 MAX_SPAN_DAYS = 90
@@ -43,7 +50,13 @@ def _refuse(status: int, code: str, detail: str) -> ApiError:
 
 
 def apply(
-    *, user: User, leave_type_id: int, start: date, end: date, employee_id: int | None = None
+    *,
+    user: User,
+    leave_type_id: int,
+    start: date,
+    end: date,
+    employee_id: int | None = None,
+    half: str = LeaveHalf.FULL,
 ) -> LeaveRequest:
     employee = employee_for(user, employee_id)
     leave_type: LeaveType | None = LeaveType.objects.for_user(user).filter(pk=leave_type_id).first()
@@ -66,8 +79,18 @@ def apply(
     ):
         raise _refuse(422, "leave.not_employed", "The leave is outside the person's employment.")
 
-    by_year = rules.working_days_by_year(start, end, public_holidays(start, end))
-    days = sum(by_year.values())
+    if half not in LeaveHalf.values:
+        raise _refuse(422, "leave.half_invalid", "Say which half of the day.")
+    if half and start != end:
+        raise _refuse(422, "leave.half_one_day", "Half a day is for one day only.")
+
+    by_year: dict[int, Decimal] = {
+        year: Decimal(n)
+        for year, n in rules.working_days_by_year(start, end, public_holidays(start, end)).items()
+    }
+    if half:
+        by_year = {year: Decimal("0.5") for year, n in by_year.items() if n}
+    days = sum(by_year.values(), Decimal(0))
     if days == 0:
         raise _refuse(
             422, "leave.no_working_days", "Those dates are weekends and public holidays only."
@@ -86,7 +109,8 @@ def apply(
             start_date=start,
             end_date=end,
             days=days,
-            days_by_year={str(year): n for year, n in by_year.items()},
+            half=half,
+            days_by_year={str(year): _json_days(n) for year, n in by_year.items()},
             requested_by=user,
         )
         if employee.manager is not None and employee.manager.user_id != user.pk:
@@ -107,6 +131,11 @@ def apply(
                     "leave_request", str(request.pk), "range", None, f"{start}..{end}"
                 ),
                 audit.FieldChange("leave_request", str(request.pk), "days", None, str(days)),
+                *(
+                    [audit.FieldChange("leave_request", str(request.pk), "half", None, half)]
+                    if half
+                    else []
+                ),
             ],
         )
     return request
@@ -115,7 +144,8 @@ def apply(
 def decide(*, user: User, request_id: int, approve: bool, reason: str = "") -> Decision:
     """Approve or reject a pending request. Approving writes the leave into the schedule: the
     person's shifts on those days come off the roster (the leave wins, even in a published week),
-    and coverage shows the gap. Nobody decides their own request."""
+    and coverage shows the gap. For half a day the shift stays and a leave block covers the half
+    they are away, so coverage loses only that half. Nobody decides their own request."""
     with transaction.atomic():
         leave = _locked(user, request_id)
         if leave.employee.user_id == user.pk:
@@ -132,16 +162,19 @@ def decide(*, user: User, request_id: int, approve: bool, reason: str = "") -> D
             )
             assignments = ShiftAssignment.objects.filter(
                 employee=leave.employee, day__gte=leave.start_date, day__lte=leave.end_date
-            ).select_related("roster_week")
-            cleared = [
-                {
-                    "queueId": a.roster_week.queue_id,
-                    "day": a.day.isoformat(),
-                    "templateId": a.template_id,
-                }
-                for a in assignments
-            ]
-            assignments.delete()
+            ).select_related("roster_week", "template")
+            if leave.half:
+                cleared = _block_half(user, leave, list(assignments))
+            else:
+                cleared = [
+                    {
+                        "queueId": a.roster_week.queue_id,
+                        "day": a.day.isoformat(),
+                        "templateId": a.template_id,
+                    }
+                    for a in assignments
+                ]
+                assignments.delete()
         leave.status = LeaveStatus.APPROVED if approve else LeaveStatus.REJECTED
         leave.decided_by = user
         leave.decided_at = Now()
@@ -170,7 +203,11 @@ def decide(*, user: User, request_id: int, approve: bool, reason: str = "") -> D
         if approve:
             changes.append(
                 audit.FieldChange(
-                    "leave_request", str(leave.pk), "shifts_cleared", None, str(len(cleared))
+                    "leave_request",
+                    str(leave.pk),
+                    "half_blocks" if leave.half else "shifts_cleared",
+                    None,
+                    str(len(cleared)),
                 )
             )
         audit.record(  # last write of the transaction
@@ -180,7 +217,7 @@ def decide(*, user: User, request_id: int, approve: bool, reason: str = "") -> D
             entity_id=str(leave.pk),
             changes=changes,
         )
-    return Decision(leave, cleared=len(cleared))
+    return Decision(leave, cleared=0 if leave.half else len(cleared))
 
 
 def cancel(*, user: User, request_id: int) -> Decision:
@@ -365,10 +402,10 @@ def _check_overlap(employee: Employee, start: date, end: date) -> None:
             )
 
 
-def _check_balance(employee: Employee, leave_type: LeaveType, by_year: dict[int, int]) -> None:
+def _check_balance(employee: Employee, leave_type: LeaveType, by_year: dict[int, Decimal]) -> None:
     for year, days in by_year.items():
         left = selectors.balance(employee, leave_type, year).available
-        if left is not None and Decimal(days) > left:
+        if left is not None and days > left:
             raise _refuse(
                 422,
                 "leave.insufficient_balance",
@@ -376,9 +413,37 @@ def _check_balance(employee: Employee, leave_type: LeaveType, by_year: dict[int,
             )
 
 
+def _json_days(days: Decimal) -> int | str:
+    """Whole days stay numbers in `days_by_year`; half a day is the string "0.5"."""
+    return int(days) if days == days.to_integral_value() else str(days)
+
+
+def _block_half(
+    user: User, leave: LeaveRequest, assignments: list[ShiftAssignment]
+) -> list[dict[str, object]]:
+    """Put a leave block on the half of the shift the person is away. No shift that day: nothing
+    to block, the half day still counts against the balance."""
+    blocks: list[dict[str, object]] = []
+    for a in assignments:
+        slots = len(shift_slots(a.day, a.template.start_time, a.template.end_time))
+        offset, count = rules.half_of_shift(slots, leave.half == LeaveHalf.AFTERNOON)
+        if count == 0:
+            continue
+        block = ShiftActivity.objects.create(
+            assignment=a, kind=ActivityKind.LEAVE, offset_slots=offset, slots=count, created_by=user
+        )
+        blocks.append({"activityId": block.pk})
+    return blocks
+
+
 def _restore(leave: LeaveRequest) -> tuple[int, int]:
-    """Put back the shifts approving took off, where the person is still free that day."""
+    """Put back the shifts approving took off, where the person is still free that day. For half
+    a day, take the leave block off again (if the shift is still there)."""
     restored = skipped = 0
+    if leave.half:
+        ids = [b["activityId"] for b in leave.cleared_shifts if "activityId" in b]
+        removed, _ = ShiftActivity.objects.filter(pk__in=ids, kind=ActivityKind.LEAVE).delete()
+        return removed, len(ids) - removed
     for shift in leave.cleared_shifts:
         day = date.fromisoformat(shift["day"])
         if ShiftAssignment.objects.filter(employee=leave.employee, day=day).exists():

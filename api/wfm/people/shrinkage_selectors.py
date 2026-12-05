@@ -38,6 +38,7 @@ SHRINKAGE_ACTIVITIES = (
     ActivityKind.OTHER,
 )
 SLOT_HOURS = Decimal("0.5")
+HALF = Decimal("0.5")
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +63,11 @@ def _clip(first: date, last: date, person: Employee) -> tuple[date, date] | None
     start = max(first, person.start_date) if person.start_date else first
     end = min(last, person.end_date) if person.end_date else last
     return (start, end) if start <= end else None
+
+
+def _halves(count: int) -> int | Decimal:
+    # A plain int when there are none, so whole-day figures keep their usual precision.
+    return HALF * count if count else 0
 
 
 def monthly(user: User, month: date) -> list[TeamShrinkage]:
@@ -97,16 +103,26 @@ def monthly(user: User, month: date) -> list[TeamShrinkage]:
             continue
         employed = set(leave_rules.working_day_list(*window, holidays))
         away: set[date] = set()
+        half_away: set[date] = set()  # half a day of leave counts as half a day away
         for leave in leaves.get(person.pk, []):
             span = (max(first, leave.start_date), min(last, leave.end_date))
-            away |= set(leave_rules.working_day_list(*span, holidays))
+            days = set(leave_rules.working_day_list(*span, holidays))
+            if leave.half:
+                half_away |= days
+            else:
+                away |= days
         by_reason: dict[str, Decimal] = {}
         for day, kind, slots in activities.get(person.pk, []):
             if window[0] <= day <= window[1]:
                 by_reason[kind] = by_reason.get(kind, Decimal(0)) + slots * SLOT_HOURS
         team = person.manager.name if person.manager else "No lead"
         teams.setdefault(team, []).append(
-            rules.Person(person.weekly_hours, len(employed), len(away & employed), by_reason)
+            rules.Person(
+                person.weekly_hours,
+                len(employed),
+                len(away & employed) + _halves(len((half_away - away) & employed)),
+                by_reason,
+            )
         )
         skilled.setdefault(team, {}).update(
             {skill.queue_id: skill.queue.shrinkage_pct for skill in person.skills.all()}

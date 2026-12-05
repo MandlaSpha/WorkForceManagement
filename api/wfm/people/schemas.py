@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from ninja import Schema
 from pydantic import StringConstraints
@@ -49,6 +49,7 @@ class LeaveRequestIn(Schema):
     startDate: date  # noqa: N815
     endDate: date  # noqa: N815
     employeeId: int | None = None  # noqa: N815 - on someone's behalf; planners and admins only
+    half: Literal["", "am", "pm"] = ""  # half a day (one day only): first or second half
 
 
 class LeaveRequestOut(Schema):
@@ -60,11 +61,12 @@ class LeaveRequestOut(Schema):
     leaveType: str  # noqa: N815
     startDate: date  # noqa: N815
     endDate: date  # noqa: N815
-    days: int
+    days: float  # 0.5 for half a day
+    half: str  # "", "am" (first half of the shift) or "pm" (second half)
     status: str
     createdAt: datetime  # noqa: N815
     decidedAt: datetime | None  # noqa: N815
-    shiftsCleared: int  # noqa: N815 - shifts taken off the roster when it was approved
+    shiftsCleared: int  # noqa: N815 - shifts taken off the roster when it was approved (0 for a half)
     decisionReason: str  # noqa: N815 - why it was rejected; shown to the requester and approvers
     mine: bool  # the request is the signed-in person's own
 

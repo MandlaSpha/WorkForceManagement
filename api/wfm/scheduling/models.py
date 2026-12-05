@@ -224,6 +224,7 @@ class ActivityKind(models.TextChoices):
     MEETING = "meeting", "Meeting"
     COACHING = "coaching", "Coaching"
     OTHER = "other", "Other"
+    LEAVE = "leave", "Leave"  # half a day of approved leave inside the shift
 
 
 class ShiftActivity(models.Model):

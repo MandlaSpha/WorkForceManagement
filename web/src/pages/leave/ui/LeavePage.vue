@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import {
   canCancel,
   daysLeft,
+  formatDays,
   rangeLabel,
   STATUS_LABEL,
   STATUS_TONE,
@@ -238,7 +239,7 @@ const TABS = computed(() => [
                       {{ rangeLabel(r.startDate, r.endDate) }}
                     </td>
                     <td data-label="Days" class="px-3 py-2 text-right tabular-nums">
-                      {{ r.days }}
+                      {{ r.half ? '½' : r.days }}
                     </td>
                     <td data-label="Status" class="px-3 py-2">
                       <span
@@ -298,8 +299,8 @@ const TABS = computed(() => [
                   {{ r.employee }} <span class="font-normal text-ink-muted">({{ r.empNo }})</span>
                 </p>
                 <p class="text-sm text-ink">
-                  {{ r.leaveType }}: {{ rangeLabel(r.startDate, r.endDate) }}, {{ r.days }}
-                  {{ r.days === 1 ? 'day' : 'days' }}
+                  {{ r.leaveType }}: {{ rangeLabel(r.startDate, r.endDate) }},
+                  {{ formatDays(r.days, r.half) }}
                 </p>
                 <button
                   type="button"

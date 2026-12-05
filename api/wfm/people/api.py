@@ -128,6 +128,7 @@ def apply(request: HttpRequest, body: LeaveRequestIn) -> Status[LeaveRequestOut]
         start=body.startDate,
         end=body.endDate,
         employee_id=body.employeeId,
+        half=body.half,
     )
     return Status(201, _request_out(user, created))
 
@@ -228,11 +229,12 @@ def _request_out(user: User, r: LeaveRequest) -> LeaveRequestOut:
         leaveType=r.leave_type.name,
         startDate=r.start_date,
         endDate=r.end_date,
-        days=r.days,
+        days=float(r.days),
+        half=r.half,
         status=r.status,
         createdAt=r.created_at,
         decidedAt=r.decided_at,
-        shiftsCleared=len(r.cleared_shifts),
+        shiftsCleared=0 if r.half else len(r.cleared_shifts),
         decisionReason=r.decision_reason,
         mine=r.employee.user_id == user.pk,
     )

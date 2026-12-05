@@ -88,10 +88,37 @@ describe('asking for leave', () => {
     expect(backend.writes[0]).toEqual({
       method: 'POST',
       path: '/api/v1/people/leave/requests',
-      body: { leaveTypeId: 2, startDate: '2099-06-01', endDate: '2099-06-02' },
+      body: { leaveTypeId: 2, startDate: '2099-06-01', endDate: '2099-06-02', half: '' },
       csrf: 'test-csrf-token',
     })
     expect(await screen.findByTestId('apply-result')).toHaveTextContent('Asked for 2 working days')
+    // A range has no half-day choice.
+    expect(within(form).queryByLabelText('How much of the day')).toBeNull()
+  })
+
+  it('offers half a day for one day only and says so in the answer', async () => {
+    // Failure caught: a half day sent as a whole one, or offered over a range.
+    const user = userEvent.setup()
+    await open()
+    await user.click(await screen.findByRole('button', { name: 'Request leave' }))
+    const form = await screen.findByRole('form', { name: 'Ask for leave' })
+    const dialog = screen.getByRole('dialog', { name: 'Request leave' })
+    await within(form).findByRole('option', { name: 'Annual leave' })
+    await user.clear(within(form).getByLabelText('First day'))
+    await user.type(within(form).getByLabelText('First day'), '2099-06-01')
+    await user.clear(within(form).getByLabelText('Last day'))
+    await user.type(within(form).getByLabelText('Last day'), '2099-06-01')
+    await user.selectOptions(
+      within(form).getByLabelText('How much of the day'),
+      'Second half of my shift',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Ask for leave' }))
+
+    await waitFor(() => expect(backend.writes).toHaveLength(1))
+    expect(backend.writes[0]?.body).toMatchObject({ startDate: '2099-06-01', half: 'pm' })
+    expect(await screen.findByTestId('apply-result')).toHaveTextContent(
+      'Asked for half a day (second half of the shift)',
+    )
   })
 
   it('shows why a request was refused', async () => {

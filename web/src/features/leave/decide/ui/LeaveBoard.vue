@@ -119,7 +119,7 @@ function rejected(reason: string): void {
           <div class="min-w-0 flex-1 space-y-1">
             <p class="text-sm font-semibold text-ink">{{ item.employee }}</p>
             <p class="text-xs text-ink-muted">
-              {{ rangeLabel(item.startDate, item.endDate) }}, {{ formatDays(item.days) }}
+              {{ rangeLabel(item.startDate, item.endDate) }}, {{ formatDays(item.days, item.half) }}
             </p>
             <p
               v-if="item.status === 'rejected' && item.decisionReason"

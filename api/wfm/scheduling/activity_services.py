@@ -29,6 +29,11 @@ _WHY = {
 }
 
 
+# Half a day of approved leave is put into the shift by the leave itself (people/services.py), and
+# taken out only by cancelling that leave, so balances and the roster cannot disagree.
+LEAVE_BLOCK = "This is half a day of approved leave. Cancel or change the leave instead."
+
+
 def _refuse(code: str, detail: str, status: int = 422) -> ApiError:
     return ApiError(status, code, "Activity refused", detail)
 
@@ -65,6 +70,8 @@ def add(
     worked out here, so an overnight shift needs no special case."""
     if kind not in ActivityKind.values:
         raise _refuse("activity.unknown_kind", "That kind of activity does not exist.")
+    if kind == ActivityKind.LEAVE:
+        raise _refuse("activity.is_leave", LEAVE_BLOCK, 409)
     if not _on_grid(start_time) or minutes % 30 != 0:
         raise _refuse("activity.not_on_grid", "Start on the hour or half-hour, in half-hours.")
     with transaction.atomic():
@@ -118,6 +125,8 @@ def remove(*, user: User, activity_id: int) -> None:
         )
         if activity is None:
             raise not_found("No such break or activity.")
+        if activity.kind == ActivityKind.LEAVE:
+            raise _refuse("activity.is_leave", LEAVE_BLOCK, 409)
         shift = _locked(user, activity.assignment_id)
         kind, slots = activity.kind, activity.slots
         activity.delete()
@@ -149,6 +158,8 @@ def move(*, user: User, activity_id: int, start_time: time) -> ShiftActivity:
         )
         if old is None:
             raise not_found("No such break or activity.")
+        if old.kind == ActivityKind.LEAVE:
+            raise _refuse("activity.is_leave", LEAVE_BLOCK, 409)
         shift = _locked(user, old.assignment_id)
         began = shift.template.start_time.hour * 60 + shift.template.start_time.minute
         at = start_time.hour * 60 + start_time.minute

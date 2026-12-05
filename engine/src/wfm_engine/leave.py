@@ -14,6 +14,15 @@ WORKING_WEEKDAYS = 5  # Monday to Friday
 HOURS_PER_SLOT = 0.5
 
 
+def half_of_shift(slots: int, second_half: bool) -> tuple[int, int]:
+    """The half-hours away for half a day of leave: (offset from the start, how many). An odd
+    number of half-hours gives the extra one to the second half."""
+    if slots < 1:
+        raise ValueError("a shift has at least one half-hour")
+    first = slots // 2
+    return (first, slots - first) if second_half else (0, first)
+
+
 def working_days(start: date, end: date, holidays: Collection[date] = ()) -> int:
     """Monday-to-Friday days from `start` to `end` inclusive that are not public holidays."""
     return sum(working_days_by_year(start, end, holidays).values())

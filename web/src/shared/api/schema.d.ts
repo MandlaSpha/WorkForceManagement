@@ -4511,6 +4511,12 @@ export interface components {
              * Format: date
              */
             endDate: string;
+            /**
+             * Half
+             * @default
+             * @enum {string}
+             */
+            half: "" | "am" | "pm";
             /** Leavetypeid */
             leaveTypeId: number;
             /**
@@ -4543,6 +4549,8 @@ export interface components {
              * Format: date
              */
             endDate: string;
+            /** Half */
+            half: string;
             /** Id */
             id: number;
             /** Leavetype */

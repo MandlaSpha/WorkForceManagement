@@ -21,7 +21,7 @@ _TENTH = Decimal("0.1")
 class Person:
     weekly_hours: Decimal
     employed_days: int  # working days in the period on which they were employed
-    away_days: int  # of those, working days on approved leave
+    away_days: int | Decimal  # of those, working days on approved leave (half days count 0.5)
     # Hours off the phones inside published shifts, by reason ("training", "meeting", ...).
     activity_hours: Mapping[str, Decimal] = field(default_factory=dict)
 

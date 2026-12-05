@@ -4890,6 +4890,16 @@
             "title": "Enddate",
             "type": "string"
           },
+          "half": {
+            "default": "",
+            "enum": [
+              "",
+              "am",
+              "pm"
+            ],
+            "title": "Half",
+            "type": "string"
+          },
           "leaveTypeId": {
             "title": "Leavetypeid",
             "type": "integer"
@@ -4917,7 +4927,7 @@
           },
           "days": {
             "title": "Days",
-            "type": "integer"
+            "type": "number"
           },
           "decidedAt": {
             "anyOf": [
@@ -4950,6 +4960,10 @@
           "endDate": {
             "format": "date",
             "title": "Enddate",
+            "type": "string"
+          },
+          "half": {
+            "title": "Half",
             "type": "string"
           },
           "id": {
@@ -4992,6 +5006,7 @@
           "startDate",
           "endDate",
           "days",
+          "half",
           "status",
           "createdAt",
           "decidedAt",

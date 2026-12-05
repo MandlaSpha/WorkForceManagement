@@ -147,3 +147,15 @@ def test_unused_days_are_carried_up_to_the_cap_and_never_for_no_limit() -> None:
     assert carried_over(None, Decimal(0), Decimal(5)) == Decimal(0)  # no limit: nothing to carry
     assert balance(Decimal(15), Decimal(2), Decimal(1), Decimal(5)).available == Decimal(17)
     assert balance(None, Decimal(2), Decimal(1), Decimal(5)).available is None
+
+
+def test_half_of_a_shift_gives_the_odd_half_hour_to_the_second_half() -> None:
+    # Failure caught: an odd shift losing or double-counting its middle half-hour.
+    from wfm_engine.leave import half_of_shift
+
+    assert half_of_shift(17, second_half=False) == (0, 8)
+    assert half_of_shift(17, second_half=True) == (8, 9)
+    assert half_of_shift(16, second_half=True) == (8, 8)
+    assert half_of_shift(1, second_half=False) == (0, 0)
+    with pytest.raises(ValueError, match="at least one"):
+        half_of_shift(0, second_half=False)

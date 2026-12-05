@@ -18,6 +18,7 @@ export {
   canCancel,
   daysLeft,
   formatDays,
+  HALF_LABEL,
   rangeLabel,
   STATUS_LABEL,
   STATUS_TONE,

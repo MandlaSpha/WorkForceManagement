@@ -85,6 +85,7 @@ export function requestOf(over: Partial<LeaveRequest> = {}): LeaveRequest {
     startDate: '2099-05-25',
     endDate: '2099-05-26',
     days: 2,
+    half: '',
     status: 'pending',
     createdAt: '2026-05-20T08:00:00Z',
     decidedAt: null,

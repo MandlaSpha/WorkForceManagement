@@ -33,6 +33,7 @@ const ACTIVITY: Record<string, string> = {
   training: 'Training',
   meeting: 'Meeting',
   coaching: 'Coaching',
+  leave: 'Leave',
   other: 'Activity',
 }
 

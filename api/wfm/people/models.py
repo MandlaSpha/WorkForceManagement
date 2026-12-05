@@ -7,6 +7,7 @@ planners and leads read.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any, Self
 
 from django.db import models
@@ -53,6 +54,15 @@ class LeaveStatus(models.TextChoices):
     CANCELLED = "cancelled", "Cancelled"
 
 
+class LeaveHalf(models.TextChoices):
+    """A request for one day can be half of it. The person still works the other half of their
+    shift: approving blocks only the half they are away."""
+
+    FULL = "", "Whole day"
+    MORNING = "am", "First half"
+    AFTERNOON = "pm", "Second half"
+
+
 class LeaveRequestQuerySet(ScopedQuerySet):
     def for_user(self, user: Any) -> Self:
         if user.role in ALL_SCOPE_ROLES:
@@ -79,9 +89,12 @@ class LeaveRequest(models.Model):
     leave_type = models.ForeignKey(LeaveType, on_delete=models.PROTECT, related_name="+")
     start_date = models.DateField()
     end_date = models.DateField()  # inclusive
-    days = models.PositiveSmallIntegerField()  # working days, public holidays and weekends left out
+    # Working days, public holidays and weekends left out; 0.5 for half a day.
+    days = models.DecimalField(max_digits=4, decimal_places=1)
+    half = models.CharField(max_length=2, choices=LeaveHalf.choices, default="", blank=True)
     # The same days split by the calendar year they fall in, as worked out when it was asked for
-    # ({"2026": 5}), so a balance does not shift if the holiday calendar changes later.
+    # ({"2026": 5}, or {"2026": "0.5"}), so a balance does not shift if the holiday calendar
+    # changes later.
     days_by_year = models.JSONField(default=dict)
     status = models.CharField(
         max_length=10, choices=LeaveStatus.choices, default=LeaveStatus.PENDING
@@ -96,7 +109,8 @@ class LeaveRequest(models.Model):
     decided_at = models.DateTimeField(null=True, blank=True)
     decision_reason = models.CharField(max_length=300, blank=True, default="")
     # Shifts taken off the roster when it was approved, so cancelling can put them back:
-    # [{"queueId": 1, "day": "2026-05-25", "templateId": 3}, ...]
+    # [{"queueId": 1, "day": "2026-05-25", "templateId": 3}, ...]. For half a day the shift stays
+    # and a leave block is put on the half: [{"activityId": 7}], removed again on cancelling.
     cleared_shifts = models.JSONField(default=list)
 
     objects = LeaveRequestQuerySet.as_manager()
@@ -109,7 +123,11 @@ class LeaveRequest(models.Model):
                 name="people_leave_dates_ordered",
             ),
             models.CheckConstraint(
-                condition=models.Q(days__gte=1), name="people_leave_has_working_days"
+                condition=models.Q(days__gte=Decimal("0.5")), name="people_leave_has_working_days"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(half="") | models.Q(start_date=models.F("end_date")),
+                name="people_leave_half_is_one_day",
             ),
         ]
         indexes = [

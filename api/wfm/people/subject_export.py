@@ -81,7 +81,8 @@ def build(admin: User, employee_id: int) -> tuple[dict[str, Any], int]:
             "type": r.leave_type.name,
             "from": r.start_date.isoformat(),
             "to": r.end_date.isoformat(),
-            "days": r.days,
+            "days": float(r.days),
+            "half": r.half,
             "status": r.status,
             "asked": _iso(r.created_at),
         }

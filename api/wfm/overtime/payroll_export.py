@@ -49,6 +49,11 @@ TAIL = [
 ]
 
 
+def _days(d: Decimal) -> str:
+    """Whole days as "2", a half as "1.5"."""
+    return str(int(d)) if d == d.to_integral_value() else str(d.normalize())
+
+
 def build(user: User, month: date) -> tuple[str, int]:
     """The CSV text for the month and the number of people in it."""
     if user.role not in COST_ROLES:
@@ -66,13 +71,15 @@ def build(user: User, month: date) -> tuple[str, int]:
         .annotate(total=Sum("template__paid_minutes"))
     }
 
-    leave_days: dict[int, dict[int, int]] = defaultdict(lambda: defaultdict(int))
+    leave_days: dict[int, dict[int, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
     for lv in LeaveRequest.objects.for_user(user).filter(
         status=LeaveStatus.APPROVED, start_date__lte=last, end_date__gte=first
     ):
         span = (max(first, lv.start_date), min(last, lv.end_date))
-        leave_days[lv.employee_id][lv.leave_type_id] += len(
-            leave_rules.working_day_list(*span, holidays)
+        counted = len(leave_rules.working_day_list(*span, holidays))
+        # Half a day of leave is half a day in the file.
+        leave_days[lv.employee_id][lv.leave_type_id] += (
+            Decimal("0.5") * counted if lv.half else Decimal(counted)
         )
 
     overtime: dict[int, dict[str, Decimal | int]] = defaultdict(
@@ -124,7 +131,7 @@ def build(user: User, month: date) -> tuple[str, int]:
                 e.emp_no,
                 e.name,
                 fmt.hours(int(rostered.get(e.pk) or 0)),
-                *(str(days.get(k.pk, 0)) for k in kinds),
+                *(_days(days.get(k.pk, Decimal(0))) for k in kinds),
                 fmt.hours(int(ot["approved"])) if ot else "0.00",
                 fmt.hours(int(ot["paid"])) if ot else "0.00",
                 fmt.rands(o_amount),
